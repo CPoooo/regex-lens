@@ -1,0 +1,13 @@
+[package]
+name = "regex-lens-cli"
+description = "Search files with regex-lens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "lens"
+path = "src/main.rs"
+
+[dependencies]
+regex-lens = { path = "../core" }

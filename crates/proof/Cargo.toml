@@ -1,0 +1,12 @@
+[package]
+name = "proof"
+description = "Tests regex-lens against engines and suites it did not come from"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+regex-lens = { path = "../core", features = ["testkit"] }
+regex = "1.13"
+regex-syntax = "0.8"

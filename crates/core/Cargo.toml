@@ -1,0 +1,19 @@
+[package]
+name = "regex-lens"
+description = "A regular expression engine built from NFAs and a lazy DFA that can show each step it takes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "regex_lens"
+
+[features]
+# Reference matcher, program assembler and random generators used by tests.
+testkit = []
+
+[dev-dependencies]
+regex = "1.13"
+regex-syntax = "0.8"
+regex-lens = { path = ".", features = ["testkit"] }
