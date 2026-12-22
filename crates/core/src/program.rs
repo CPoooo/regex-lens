@@ -209,7 +209,7 @@ impl Program {
 }
 
 /// One line per state. `lens explain` prints it and
-/// [`testkit::assemble`](crate::testkit::assemble) reads it back.
+/// `testkit::assemble` reads it back.
 ///
 /// ```text
 /// forward start=0 search=4 groups=1

@@ -23,7 +23,7 @@ fn forward_programs_mean_what_the_tree_means() {
         for _ in 0..10 {
             let text = String::from_utf8(random_text(&mut rng, 8, false)).unwrap();
             let want = theirs.captures(&text).map(|c| {
-                (0..c.len())
+                (0..groups)
                     .flat_map(|i| [c.get(i).map(|m| m.start()), c.get(i).map(|m| m.end())])
                     .collect::<Vec<_>>()
             });
