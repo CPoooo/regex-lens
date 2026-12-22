@@ -10,3 +10,5 @@ license.workspace = true
 regex-lens = { path = "../core", features = ["testkit"] }
 regex = "1.13"
 regex-syntax = "0.8"
+toml = { version = "1.2", default-features = false, features = ["parse", "serde"] }
+serde = { version = "1", features = ["derive"] }
