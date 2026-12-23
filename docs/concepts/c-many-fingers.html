@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept C: many fingers</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root { --sun: #ffc91f; --ink: #111; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #fff; color: var(--ink); font: 400 16px/1.35 Archivo, sans-serif; }
+h1 { font: 800 24px/1 Archivo; } h2 { font: 800 24px/1.1 Archivo; }
+b, strong { font-weight: 800; }
+.mono, svg .m { font-family: 'Martian Mono', monospace; }
+header { background: var(--sun); display: flex; align-items: center; gap: 10px; padding: 12px 32px 0; }
+header h1 { margin-right: 14px; }
+button { font: 600 16px Archivo; height: 46px; min-width: 52px; padding: 0 16px; border: 2.5px solid var(--ink); background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; }
+button svg { width: 22px; height: 22px; fill: currentColor; }
+.stage { background: var(--sun); } .band { background: var(--ink); }
+svg { display: block; } svg text { font-family: Archivo; }
+.band { padding: 0 32px 6px; }
+.ctl { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.ctl button { background: #fff; } .ctl .play { background: var(--sun); min-width: 110px; }
+.slide { height: 44px; position: relative; }
+.slide::before { content: ''; position: absolute; left: 0; right: 0; top: 20px; height: 4px; background: #8a8a8a; }
+.slide i { position: absolute; left: 0; width: 66%; top: 18px; height: 8px; background: var(--sun); }
+.slide u { position: absolute; left: 66%; top: 7px; width: 16px; height: 30px; margin-left: -8px; background: #fff; }
+.low { display: grid; grid-template-columns: 860px 1fr; gap: 40px; padding: 22px 32px 0; }
+.low p { margin: 4px 0 12px; }
+.grip { display: grid; grid-template-columns: 40px 396px 1fr; align-items: center; height: 52px; border-top: 2px solid var(--ink); padding: 0 8px; }
+.grip .n { font: 800 24px 'Martian Mono'; }
+.grip .keys { display: flex; }
+.grip .keys span { flex: 1; height: 32px; margin-right: -2px; border: 2px solid var(--ink); font: 500 13px/28px 'Martian Mono'; text-align: center; }
+.grip .keys .on { background: var(--ink); color: #fff; font-weight: 800; }
+.grip .to { padding-left: 18px; font: 500 13px 'Martian Mono'; display: flex; gap: 16px; align-items: center; white-space: nowrap; }
+.grip .to strong { background: var(--ink); color: var(--sun); padding: 5px 8px; font: 800 13px 'Martian Mono'; }
+.grip.now { background: var(--sun); }
+.phone { display: none; }
+@media (max-width: 700px) {
+  body { padding-bottom: 72px; font-size: 15px; }
+  header { padding: 8px 10px 0; gap: 8px; } header h1 { font-size: 19px; margin-right: auto; } header button { height: 44px; font-size: 14px; padding: 0 10px; border-width: 2px; }
+  .desk { display: none !important; } .phone { display: block; }
+  .band { padding: 0 10px 12px; } .slide { display: none; }
+  .ctl { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--ink); padding: 10px; } .ctl button { flex: 1; height: 50px; } .ctl .play { flex: 2; }
+  .low { display: block; padding: 14px 10px 0; } .low section + section { margin-top: 28px; }
+  .grip { grid-template-columns: 26px 1fr; height: auto; padding: 7px 6px 8px; row-gap: 5px; }
+  .grip .n { font-size: 18px; } .grip .keys span { font-size: 12px; } .grip .to { grid-column: 2; padding: 0; gap: 12px; font-size: 12px; } .grip .to strong { font-size: 12px; }
+}
+</style>
+<body>
+<header>
+  <h1>regex-lens</h1>
+  <button>Edit pattern</button><button>Edit text</button>
+  <div class="ctl fixed">
+    <button aria-label="Back one letter"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM21 4v16L9 12z"/></svg></button>
+    <button class="play"><svg viewBox="0 0 24 24"><path d="M5 3l16 9L5 21z"/></svg>Play</button>
+    <button aria-label="On one letter"><svg viewBox="0 0 24 24"><path d="M16 4h4v16h-4zM3 4v16l12-8z"/></svg></button>
+  </div>
+</header>
+<div class="stage">
+  <svg id="stage" class="desk" viewBox="0 0 1440 336" width="1440" height="336"></svg>
+  <svg id="stagePhone" class="phone" viewBox="0 0 390 298" width="390" height="298"></svg>
+</div>
+<div class="band">
+  <svg id="text" class="desk" viewBox="0 0 1376 112" width="1376" height="112"></svg>
+  <svg id="textPhone" class="phone" viewBox="0 0 370 142" width="370" height="142"></svg>
+  <div class="slide"><i></i><u></u></div>
+</div>
+<div class="low">
+  <section>
+    <h2>Grips so far</h2>
+    <p>A grip is where the fingers rest. The same grip comes up again, so its moves are kept.</p>
+    <div id="grips"></div>
+  </section>
+  <section>
+    <h2>One finger that goes back</h2>
+    <p>This browser’s RegExp on <span class="mono" style="font-size:14px">(a+)+$</span>, text a…a!</p>
+    <svg id="race" class="desk" viewBox="0 0 476 214" width="476" height="214"></svg>
+    <svg id="racePhone" class="phone" viewBox="0 0 370 214" width="370" height="214"></svg>
+  </section>
+</div>
+<script src="run.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const AT = RUN.at, step = RUN.steps[AT], SUN = '#ffc91f', INK = '#111';
+const ORDER = [15, 1, 4, 6, 9, 10, 11, 12, 13];
+const NAMES = { 15: 'any', 1: '\\w', 4: '@', 6: '\\w', 9: '\\.', 10: 'c', 11: 'o', 12: 'm', 13: 'end' };
+
+// One row of the pattern in huge type. `cells` holds pattern offsets; -1 is the
+// place before the pattern and 16 the place after it.
+function patternRow(cells, x0, y, cell, size) {
+  const at = i => x0 + (cells.indexOf(i) + .5) * cell, k = size / 92;
+  let s = '';
+  const places = step.threads.map(([q], i) => {
+    const [a, b] = q === 15 ? [-1, 0] : RUN.insts[q].span;
+    return { a, b, n: i + 1, on: step.advanced.includes(i) };
+  }).filter(f => cells.includes(f.a));
+  const h = size * 1.24;
+  for (const f of places) s += `<rect x="${at(f.a) - cell/2 + 2}" y="${y}" width="${(f.b - f.a) * cell - 4}" height="${h}" fill="${f.n === 1 ? INK : '#fff'}"/>`;
+  for (const i of cells) {
+    const f = places.find(f => i >= f.a && i < f.b), c = RUN.pattern[i];
+    if (i === -1 || i === 16) {
+      const t = i < 0 ? 'any' : 'end';
+      s += `<text class="m" x="${at(i) + (i === 16 ? 3 * k : 0)}" y="${y + h * .62}" text-anchor="middle" font-size="${Math.max(12, size * .25)}" font-weight="800">${t}</text>`;
+      if (i === 16) s += `<rect x="${at(i) - cell/2 + 6 * k + 2}" y="${y + 2}" width="${cell - 6 * k - 4}" height="${h - 4}" fill="none" stroke="${INK}" stroke-width="${Math.max(2, 4 * k)}"/>`;
+      continue;
+    }
+    const solid = !'()+'.includes(c);
+    s += `<text class="m" x="${at(i)}" y="${y + h * .76}" text-anchor="middle" font-size="${size}" font-weight="${solid ? 800 : 300}" fill="${f?.n === 1 ? SUN : INK}">${c}</text>`;
+  }
+  // Going back: the only moves that don't read left to right.
+  const back = (from, to) => { const u = at(from), v = at(to), t = y - 34 * Math.max(k, .5), w = Math.max(3, 6 * k), a = 9 * Math.max(k, .62); s += `<path d="M${u} ${y - 4}V${t}H${v}V${y - a - 5}" fill="none" stroke="${INK}" stroke-width="${w}"/><path d="M${v - a} ${y - a - 5}h${2 * a}l${-a} ${a + 1}z" fill="${INK}"/>`; };
+  if (cells.includes(3)) back(3, 1);
+  if (cells.includes(9)) back(9, 7);
+  const fw = Math.max(26, 46 * k), fh = Math.max(38, 74 * k);
+  for (const f of places) {
+    const x = at(f.a) + (f.b - f.a - 1) * cell / 2, top = y + h - 7 * k, one = f.n === 1;
+    s += `<path d="M${x - fw/2} ${top + fh}V${top + fw/2}a${fw/2} ${fw/2} 0 0 1 ${fw} 0V${top + fh}z" fill="${one ? INK : '#fff'}" stroke="${one ? SUN : INK}" stroke-width="${Math.max(2.5, 4 * k)}"/>`;
+    s += `<text class="m" x="${x}" y="${top + fh * .64}" text-anchor="middle" font-size="${Math.max(15, 26 * k)}" font-weight="800" fill="${one ? SUN : INK}">${f.n}</text>`;
+    s += `<text x="${x}" y="${top + fh + (k < .7 ? 15 : 22)}" text-anchor="middle" font-size="${k < .7 ? 13 : 17}" font-weight="600">${f.on ? 'stays' : 'lifts'}</text>`;
+  }
+  return { s, at };
+}
+{
+  const all = [-1, ...Array(17).keys()], r = patternRow(all, 32, 92, 76.4, 87);
+  const lab = (i, j, t, v) => `<text x="${(r.at(i) + r.at(j)) / 2}" y="44" text-anchor="middle" font-size="18" font-weight="600">${t} <tspan class="m" font-weight="800" font-size="17">${v}</tspan></text>`;
+  $('stage').innerHTML = r.s + lab(0, 4, 'group 1:', 'ada') + lab(6, 10, 'group 2:', 'lovelac') +
+    `<text x="1408" y="262" text-anchor="end" font-size="17">Five places at once. Next letter: <tspan class="m" font-weight="800">e</tspan></text><text x="1408" y="286" text-anchor="end" font-size="17">Finger 1 wins if several reach the end.</text>`;
+  const a = patternRow([-1, 0, 1, 2, 3, 4, 5], 8, 38, 34, 41), b = patternRow([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], 8, 186, 34, 41);
+  $('stagePhone').innerHTML = a.s + b.s +
+    `<text x="260" y="58" font-size="15" font-weight="600">group 1</text><text class="m" x="260" y="78" font-size="15" font-weight="800">ada</text>` +
+    `<text x="260" y="104" font-size="15" font-weight="600">group 2</text><text class="m" x="260" y="124" font-size="15" font-weight="800">lovelac</text>`;
+}
+
+// The text, with the grip held at each letter written under it.
+function text(id, perRow, cell, size, rowH) {
+  let s = '';
+  [...RUN.text].forEach((c, a) => {
+    const x = (a % perRow) * cell, y = Math.floor(a / perRow) * rowH, mid = x + cell / 2, base = y + size * 1.5;
+    const held = a >= 5 && a < 8 || a >= 9 && a < AT;
+    if (a === AT) s += `<rect x="${x}" y="${y + size * .3}" width="${cell}" height="${size * 1.6}" fill="${SUN}"/>`;
+    if (c === ' ') s += `<path d="M${mid - cell*.24} ${base - 5}v6h${cell*.48}v-6" fill="none" stroke="#bbb" stroke-width="2.5"/>`;
+    else s += `<text class="m" x="${mid}" y="${base}" text-anchor="middle" font-size="${size}" font-weight="${held || a === AT || a === 8 ? 800 : 300}" fill="${a === AT ? INK : held ? SUN : '#fff'}">${c}</text>`;
+    if (a >= 5 && a < AT) s += `<rect x="${x}" y="${base + size * .26}" width="${cell}" height="4" fill="${SUN}"/>`;
+    if (a <= AT) {
+      const n = RUN.moves[a].from, fresh = RUN.moves.findIndex(m => m.from === n) === a, gy = base + size * .4 + 8, w = Math.max(20, cell * .52);
+      s += `<rect x="${mid - w/2}" y="${gy}" width="${w}" height="21" fill="${fresh ? '#fff' : 'none'}" stroke="#fff" stroke-width="1.5"/><text class="m" x="${mid}" y="${gy + 16}" text-anchor="middle" font-size="13" font-weight="800" fill="${fresh ? INK : '#fff'}">${n}</text>`;
+    }
+  });
+  $(id).innerHTML = s;
+}
+text('text', 25, 55, 40, 112);
+text('textPhone', 13, 28.4, 21, 71);
+
+const LABEL = { 0: 'space', 1: '.', 2: 'other \\w', 3: '@', 4: 'c', 5: 'm', 6: 'o' };
+$('grips').innerHTML = RUN.boxes.slice(0, 4).map((b, n) => {
+  const now = RUN.moves[AT].from === n, to = new Map();
+  for (const m of RUN.moves.slice(0, AT)) if (m.from === n && m.built) to.set(m.to, [...(to.get(m.to) ?? []), LABEL[m.class]]);
+  return `<div class="grip ${now ? 'now' : ''}"><span class="n">${n}</span><span class="keys">${ORDER.map(q => `<span class="${b.includes(q) ? 'on' : ''}">${NAMES[q]}</span>`).join('')}</span><span class="to">${[...to].map(([t, l]) => `<span>${l.join(', ')} → ${t}</span>`).join('')}${now ? '<strong>e: already known</strong>' : ''}</span></div>`;
+}).join('');
+
+function race(id, cell) {
+  let s = '';
+  RACE.browser.slice(-6).forEach(([n, ms], i) => {
+    const cut = ms > RACE.limit, h = Math.min(ms, 5000) / 5000 * 128, x = i * cell, w = cell - 8;
+    s += `<rect x="${x}" y="${158 - h}" width="${w}" height="${h}" fill="${INK}"/>`;
+    s += `<text class="m" x="${x + w/2}" y="${150 - h}" text-anchor="middle" font-size="13" font-weight="800">${cut ? '5 s' : ms >= 1000 ? (ms / 1000).toFixed(1) + ' s' : '0.' + Math.round(ms / 100) + ' s'}</text>`;
+    s += `<text x="${x + w/2}" y="176" text-anchor="middle" font-size="14">${n} a</text>`;
+    if (cut) s += `<text x="${x + w/2}" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="${SUN}">killed</text>`;
+  });
+  s += `<rect x="0" y="188" width="${6 * cell - 8}" height="26" fill="${SUN}"/><text x="8" y="206" font-size="15" font-weight="800">regex-lens, 29 a: under 0.1 ms</text>`;
+  $(id).innerHTML = s;
+}
+race('race', 80); race('racePhone', 63);
+</script>
+</body>
+</html>

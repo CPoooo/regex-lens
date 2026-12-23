@@ -1,0 +1,16 @@
+@font-face { font-family: 'Archivo'; font-weight: 400; src: url(fonts/archivo-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Archivo'; font-weight: 600; src: url(fonts/archivo-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Archivo'; font-weight: 800; src: url(fonts/archivo-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'B612'; font-weight: 400; src: url(fonts/b612-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'B612'; font-weight: 700; src: url(fonts/b612-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cabin'; font-weight: 400; src: url(fonts/cabin-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cabin'; font-weight: 600; src: url(fonts/cabin-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cabin'; font-weight: 700; src: url(fonts/cabin-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Hammersmith One'; font-weight: 400; src: url(fonts/hammersmith-one-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 500; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 700; src: url(fonts/ibm-plex-mono-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Martian Mono'; font-weight: 300; src: url(fonts/martian-mono-latin-300-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Martian Mono'; font-weight: 500; src: url(fonts/martian-mono-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Martian Mono'; font-weight: 800; src: url(fonts/martian-mono-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Overpass Mono'; font-weight: 400; src: url(fonts/overpass-mono-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Overpass Mono'; font-weight: 700; src: url(fonts/overpass-mono-latin-700-normal.woff2) format('woff2'); }

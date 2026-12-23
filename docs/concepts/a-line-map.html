@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept A: the line map</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root { --ink: #10205a; --red: #d9203a; --green: #00603c; --z1: #ffe67a; --z2: #a9dcf7; --rule: #b9c0d8; --note: #3c4878; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #fff; color: var(--ink); font: 400 15px/1.35 Cabin, sans-serif; }
+h1, h2 { font-family: 'Hammersmith One', sans-serif; font-weight: 400; letter-spacing: 0; }
+h1 { font-size: 26px; line-height: 1; }
+h2 { font-size: 20px; line-height: 1.1; }
+.mono, .field, td, th { font-family: 'Overpass Mono', monospace; }
+header { display: flex; gap: 20px; align-items: center; padding: 14px 32px; background: var(--ink); color: #fff; }
+header label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.field { background: #fff; color: var(--ink); height: 48px; line-height: 48px; padding: 0 14px; font-size: 21px; font-weight: 700; white-space: pre; border-radius: 4px; }
+.field b { padding: 4px 1px; border-radius: 4px; box-shadow: inset 0 -4px 0 var(--ink); }
+.field b.first { background: var(--ink); color: #fff; }
+.one { background: var(--z1); } .two { background: var(--z2); }
+main { display: grid; grid-template-columns: 1050px 1fr; padding: 0 32px; column-gap: 22px; }
+.map svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--ink); }
+.board { padding-top: 22px; }
+.board h2 span { float: right; font: 400 16px/22px Cabin; } .board h2 b { background: var(--ink); color: #fff; padding: 1px 7px; border-radius: 3px; }
+.board ol { list-style: none; padding: 0; margin-top: 8px; border-top: 3px solid var(--ink); }
+.board li { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; min-height: 56px; border-bottom: 1px solid var(--rule); column-gap: 6px; }
+.board small { display: block; font-size: 14px; color: var(--note); }
+.train { display: inline-block; width: 36px; height: 26px; border-radius: 7px; background: #fff; border: 3px solid var(--ink); font: 700 16px/20px 'Overpass Mono'; text-align: center; }
+.train.first { background: var(--ink); color: #fff; }
+.go { font-weight: 700; color: var(--green); } .off { font-weight: 700; color: var(--red); }
+.tape { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 0 28px; align-items: start; border-top: 3px solid var(--ink); padding-top: 14px; }
+.tickets { display: flex; gap: 3px; }
+.tk { position: relative; flex: 0 0 41px; height: 54px; border: 2px solid var(--ink); border-radius: 3px; font: 700 23px/60px 'Overpass Mono'; text-align: center; background: #fff; }
+.tk.used::before { content: ''; position: absolute; left: 50%; top: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--ink); }
+.tk.next { background: var(--ink); color: #fff; }
+.tk.one { background: var(--z1); } .tk.two { background: var(--z2); }
+.rail { position: relative; height: 36px; margin-top: 6px; width: 1097px; }
+.rail::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 6px; background: var(--rule); }
+.rail i { position: absolute; left: 0; top: 13px; height: 6px; background: var(--ink); }
+.rail u { position: absolute; top: 2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 6px solid var(--ink); }
+.rail span { position: absolute; left: 0; top: 22px; }
+.keys { display: flex; gap: 8px; }
+.keys button { height: 54px; min-width: 54px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: var(--ink); font: 700 16px Cabin; display: grid; place-items: center; place-content: center; padding: 0 12px; }
+.keys button.play { background: var(--ink); color: #fff; min-width: 92px; grid-auto-flow: column; gap: 8px; }
+.keys svg { width: 22px; height: 22px; fill: currentColor; }
+.under { display: grid; grid-column: 1 / -1; grid-template-columns: 830px 1fr; gap: 44px; padding-top: 8px; }
+.under p { font-size: 15px; color: var(--note); margin: 2px 0 8px; }
+table { table-layout: fixed; border-collapse: collapse; width: 100%; font-size: 16px; font-weight: 700; }
+th { font-size: 15px; height: 27px; border-bottom: 3px solid var(--ink); }
+th i { font: 600 14px Cabin; }
+th:nth-child(5) { width: 96px; }
+th:first-child { width: 330px; text-align: left; font: 600 14px Cabin; }
+td { height: 36px; padding: 3px 0 0; text-align: center; border-bottom: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+td:first-child { text-align: left; border-left: 0; white-space: nowrap; }
+td .n, td .chip { vertical-align: middle; }
+td .n { display: inline-block; width: 26px; font: 700 19px/1 'Overpass Mono'; }
+td .chip { display: inline-block; font-size: 15px; line-height: 20px; padding: 1px 6px 0; margin-right: 4px; border: 1.5px solid var(--ink); border-radius: 3px; }
+td .chip.plain { font: 600 14px/20px Cabin; }
+td.now { background: var(--ink); color: #fff; }
+td:first-child { padding-left: 10px; }
+tr.on td:first-child { box-shadow: inset 5px 0 0 var(--ink); }
+.under .say { margin-top: 12px; color: var(--ink); font-size: 16px; } .say b { background: var(--ink); color: #fff; padding: 1px 7px; border-radius: 3px; }
+.race h3.us { margin-top: 6px; padding-top: 8px; border-top: 3px solid var(--ink); } .race .bar.us i { background: var(--green); }
+.race h3 { font: 700 16px/22px Cabin; }
+.race .bar { display: grid; grid-template-columns: 58px 1fr; align-items: center; height: 25px; font: 700 15px 'Overpass Mono'; }
+.race .bar div { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.race .bar i { height: 15px; background: var(--red); }
+.map svg.phone { display: none; }
+@media (max-width: 700px) {
+  body { padding-bottom: 76px; }
+  header { padding: 8px 12px; gap: 4px 12px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; flex: 1 0 100%; display: none; }
+  header label { flex: 1 0 100%; gap: 8px; font-size: 14px; }
+  header label span { width: 50px; }
+  .field { flex: 1; height: 44px; line-height: 44px; font-size: 18px; padding: 0 10px; }
+  main, .under, .tape { display: block; padding: 0; }
+  main { display: flex; flex-direction: column; }
+  .desk { display: none !important; } .map svg.phone { display: block; }
+  .tape { order: -1; border: 0; padding: 10px 0 8px; overflow: hidden; border-bottom: 3px solid var(--ink); }
+  .tickets { margin-left: -531px; }
+  .rail { display: none; }
+  .keys { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; padding: 10px 12px; background: var(--ink); }
+  .keys button { flex: 1; height: 52px; } .keys button.play { flex: 2; background: #fff; color: var(--ink); }
+  .map { padding: 4px 0 0; }
+  .under > * { padding: 18px 12px 0; }
+  .board h2, .under h2 { font-size: 21px; } th:first-child { width: 160px; } th:nth-child(5) { width: 62px; } th { font-size: 14px; }
+  th:first-child { width: 164px; } th:nth-child(5) { width: 62px; } th:last-child { width: 36px; font-size: 13px; }
+  td, th { padding: 0; } td:first-child { padding-left: 8px; } td .chip { padding: 1px 3px 0; margin-right: 2px; font-size: 13px; } td .chip.plain { font-size: 12px; } td .n { width: 18px; font-size: 18px; }
+}
+</style>
+<body>
+<header>
+  <h1>regex-lens</h1>
+  <label><span>Pattern</span><span class="field" style="width:auto" id="pattern"></span></label>
+  <label><span>Text</span><span class="field" style="width:auto">mail ada@lovelace.com now</span></label>
+</header>
+<main>
+  <section class="map" aria-label="The pattern as a line map">
+    <svg class="desk" id="map" viewBox="0 0 1050 400"></svg>
+    <svg class="phone" id="strip" viewBox="0 0 390 452"></svg>
+  </section>
+  <section class="board desk">
+    <h2>Trains on the line <span>next letter <b class="mono">e</b></span></h2>
+    <ol id="board"></ol>
+  </section>
+  <section class="tape">
+    <div>
+      <div class="tickets scroll" id="tickets"></div>
+      <div class="rail"><i style="width:723px"></i><u style="left:711px"></u></div>
+    </div>
+    <div class="keys fixed">
+      <button aria-label="Back one letter"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM21 4v16L9 12z"/></svg></button>
+      <button class="play"><svg viewBox="0 0 24 24"><path d="M5 3l16 9L5 21z"/></svg>Play</button>
+      <button aria-label="On one letter"><svg viewBox="0 0 24 24"><path d="M16 4h4v16h-4zM3 4v16l12-8z"/></svg></button>
+    </div>
+  </section>
+  <div class="under">
+    <section>
+      <h2>Timetable</h2>
+      <p>One row for each set of stations where trains have waited. A cell says which row the letter leads to.</p>
+      <table id="table"></table>
+      <p class="say"><b class="mono">e</b> from row 3 leads to row 3. <strong>Already in the table</strong>, so the engine reads the cell and moves on. An empty cell is worked out the first time it is needed.</p>
+    </section>
+    <section class="race">
+      <h2>Journey times on <span class="mono" style="font-weight:700;font-size:18px">(a+)+$</span></h2>
+      <p>The text is a row of a’s, then “!”. It never matches.</p>
+      <div id="race"></div>
+    </section>
+  </div>
+</main>
+<script src="run.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const p = RUN.pattern, step = RUN.steps[RUN.at];
+const lit = step.threads.map(t => RUN.insts[t[0]].span).filter(s => s[1] > s[0]);
+let html = '';
+for (let i = 0; i < p.length;) {
+  const k = lit.findIndex(s => s[0] === i);
+  if (k < 0) { html += p[i++]; continue; }
+  html += `<b class="${k ? '' : 'first'}">${p.slice(...lit[k])}</b>`; i = lit[k][1];
+}
+$('pattern').innerHTML = html;
+
+const line = (d, c, w = 12) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const mono = "font-family='Overpass Mono' font-weight='700'";
+const stop = (x, y, n) => n
+  ? `<rect x="${x-23}" y="${y-17}" width="46" height="34" rx="9" fill="${n === 1 ? '#10205a' : '#fff'}" stroke="#10205a" stroke-width="5"/><text x="${x}" y="${y+7}" text-anchor="middle" ${mono} font-size="21" style="fill:${n === 1 ? '#fff' : '#10205a'}">${n}</text>`
+  : `<circle cx="${x}" cy="${y}" r="10" fill="#fff" stroke="#10205a" stroke-width="5"/>`;
+const joint = (x, y) => `<circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/>`;
+const name = (x, y, a, b, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" ${mono} font-size="22">${a}</text><text x="${x}" y="${y+20}" text-anchor="${anchor}" font-size="15">${b}</text>`;
+const R = '#d9203a', G = '#00603c';
+
+$('map').innerHTML = `
+  <path d="M238 128h190v182H238z" fill="#ffe67a"/><path d="M548 138h204v222H548z" fill="#a9dcf7"/>
+  <text x="250" y="152" font-size="16" font-weight="700">Zone 1</text><text x="416" y="152" text-anchor="end" font-size="16">holds <tspan ${mono}>ada</tspan></text>
+  <text x="560" y="162" font-size="16" font-weight="700">Zone 2</text><text x="740" y="162" text-anchor="end" font-size="16">holds <tspan ${mono}>lovelac</tspan></text>
+  ${line('M190 220 L150 180 H90 L50 220 L90 260 H150 Z', G)}
+  ${line('M190 220H480L560 290H790L870 210V96L910 56H985', R)}
+  ${line('M392 220V188L378 174H274L260 188V220', R)}
+  ${line('M722 290V240L708 226H588L574 240V290', R)}
+  ${line('M985 38V74', '#10205a', 12)}
+  ${[[190,220],[260,220],[392,220],[574,290],[722,290]].map(a => joint(...a)).join('')}
+  ${stop(50,220,5)}${name(120,214,'any','start later')}
+  ${stop(326,220,3)}${name(326,264,'\\w','a letter or digit')}
+  ${stop(456,220,4)}${name(456,172,'@','at sign')}
+  ${stop(648,290,1)}${name(648,332,'\\w','a letter or digit')}
+  ${stop(790,290,2)}${name(790,332,'\\.','a dot')}
+  ${stop(870,205)}${name(892,204,'c','','start')}
+  ${stop(870,155)}${name(892,162,'o','','start')}
+  ${stop(870,105)}${name(892,114,'m','','start')}
+  <text x="985" y="102" text-anchor="middle" font-size="20" font-family="Hammersmith One">Match</text>
+  <g font-size="15"><circle cx="38" cy="349" r="9" fill="#10205a"/><circle cx="38" cy="349" r="4.5" fill="#fff"/><text x="56" y="354">Junction. Trains split here without waiting.</text>
+  <rect x="24" y="370" width="28" height="20" rx="5" fill="#10205a"/><text x="38" y="385" text-anchor="middle" ${mono} font-size="14" style="fill:#fff">1</text><text x="60" y="385">Train 1 wins if several arrive.</text></g>`;
+
+$('strip').innerHTML = (() => {
+  const x = 78, ys = [38, 92, 146, 210, 264, 306, 340, 374, 418];
+  const row = (i, n, a, b, act) => stop(x, ys[i], n) + `<text x="122" y="${ys[i]+7}" ${mono} font-size="20">${a}</text><text x="166" y="${ys[i]+6}" font-size="15">${b}</text>` + (act ? `<text x="378" y="${ys[i]+6}" text-anchor="end" font-size="15" font-weight="700" style="fill:${act[0] === 'g' ? G : R}">${act}</text>` : '');
+  return `<path d="M0 64h390v54H0z" fill="#ffe67a"/><path d="M0 178h390v58H0z" fill="#a9dcf7"/>
+  ${line(`M${x} 58H40L28 46V30L40 18H66L${x} 30V58`, G, 9)}
+  ${line(`M${x} 58V418`, R, 9)}${line(`M${x} 112H44L34 102V80L44 70H${x}`, R, 9)}${line(`M${x} 230H44L34 220V198L44 188H${x}`, R, 9)}${line('M62 418H94', '#10205a', 9)}
+  ${[58,70,112,188,230].map(y => `<circle cx="${x}" cy="${y}" r="3.4" fill="#fff"/>`).join('')}
+  ${row(0,5,'any','start later','goes on')}${row(1,3,'\\w','a letter or digit','goes on')}${row(2,4,'@','at sign','leaves')}${row(3,1,'\\w','a letter or digit','goes on')}${row(4,2,'\\.','a dot','leaves')}
+  ${row(5,0,'c','')}${row(6,0,'o','')}${row(7,0,'m','')}<text x="122" y="425" font-size="19" font-family="Hammersmith One">Match</text>`;
+})();
+
+const names = { 15: 'any', 1: '\\w', 4: '@', 6: '\\w', 9: '\\.', 10: 'c', 11: 'o', 12: 'm' };
+const zone = { 1: 'one', 6: 'two' };
+$('board').innerHTML = step.threads.map(([s, slots], i) => {
+  const on = step.advanced.includes(i), from = slots[0];
+  return `<li><span class="train ${i ? '' : 'first'}">${i + 1}</span><span>at <b class="mono ${zone[s] ?? ''}" style="padding:1px 5px">${names[s]}</b><small>${from == null ? 'not started' : 'carries ' + RUN.text.slice(from, RUN.at)}</small></span><span class="${on ? 'go' : 'off'}">${on ? 'goes on' : 'leaves'}</span></li>`;
+}).join('');
+
+$('tickets').innerHTML = [...RUN.text].map((c, i) => {
+  const g = i >= 5 && i < 8 ? 'one' : i >= 9 && i < 16 ? 'two' : '';
+  return `<span class="tk ${i < 16 ? 'used' : i === 16 ? 'next' : ''} ${g}">${c === ' ' ? '&nbsp;' : c}</span>`;
+}).join('');
+
+const cols = [[4, 'c'], [5, 'm'], [6, 'o'], [2, '<i>other </i>\\w'], [3, '@'], [1, '.'], [0, 'else']];
+const done = RUN.moves.slice(0, RUN.at), now = RUN.moves[RUN.at];
+const chips = b => b.map(s => s === 15 ? '<span class="chip plain">any</span>' : `<span class="chip ${zone[s] ?? ''}">${names[s]}</span>`).join('');
+$('table').innerHTML = '<tr><th>Trains wait at</th>' + cols.map(c => `<th>${c[1]}</th>`).join('') + '</tr>' +
+  RUN.boxes.slice(0, 4).map((b, r) => `<tr class="${now.from === r ? 'on' : ''}"><td><span class="n">${r}</span>${chips(b)}</td>` + cols.map(([k]) => {
+    const m = done.find(m => m.from === r && m.class === k);
+    return `<td class="${now.from === r && now.class === k ? 'now' : ''}">${m ? m.to : ''}</td>`;
+  }).join('') + '</tr>').join('') ;
+
+$('race').innerHTML = '<h3>This browser’s RegExp</h3>' + RACE.browser.slice(-5).map(([n, ms]) => {
+  const cut = ms > RACE.limit, w = Math.min(ms, RACE.limit) / RACE.limit * 62;
+  return `<div class="bar"><span>${n} a</span><div><i style="width:${Math.max(w, .6)}%"></i>${cut ? 'stopped at 5 s' : ms >= 1000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms) + ' ms'}</div></div>`;
+}).join('') + '<h3 class="us">regex-lens</h3><div class="bar us"><span>29 a</span><div><i style="width:3px"></i>under 0.1 ms</div></div>';
+</script>
+</body>
+</html>

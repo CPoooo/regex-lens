@@ -1,0 +1,87 @@
+// The run every sheet draws, worked out by a small throwaway simulator.
+// Offsets, state numbers and slots follow crates/core/src/{program,trace}.rs.
+const RUN = {
+  pattern: "(\\w+)@(\\w+)\\.com",
+  text: "mail ada@lovelace.com now",
+  // The moment each sheet is frozen at: sixteen characters read, "e" is next.
+  at: 16,
+  // kind, and the span of pattern it came from. 14 and 15 are the loop that starts late.
+  insts: [
+    { id: 0, kind: "save", span: [0, 1] },
+    { id: 1, kind: "set", span: [1, 3] },
+    { id: 2, kind: "union", span: [3, 4] },
+    { id: 3, kind: "save", span: [4, 5] },
+    { id: 4, kind: "set", span: [5, 6] },
+    { id: 5, kind: "save", span: [6, 7] },
+    { id: 6, kind: "set", span: [7, 9] },
+    { id: 7, kind: "union", span: [9, 10] },
+    { id: 8, kind: "save", span: [10, 11] },
+    { id: 9, kind: "set", span: [11, 13] },
+    { id: 10, kind: "set", span: [13, 14] },
+    { id: 11, kind: "set", span: [14, 15] },
+    { id: 12, kind: "set", span: [15, 16] },
+    { id: 13, kind: "match", span: [16, 16] },
+    { id: 14, kind: "union", span: [0, 0] },
+    { id: 15, kind: "any", span: [0, 0] },
+  ],
+  steps: [
+    {"at":0,"threads":[[1,[0,null,0,null,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,1],"matched":null},
+    {"at":1,"threads":[[1,[0,null,0,null,null,null]],[4,[0,null,0,1,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2],"matched":null},
+    {"at":2,"threads":[[1,[0,null,0,null,null,null]],[4,[0,null,0,2,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2],"matched":null},
+    {"at":3,"threads":[[1,[0,null,0,null,null,null]],[4,[0,null,0,3,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2],"matched":null},
+    {"at":4,"threads":[[1,[0,null,0,null,null,null]],[4,[0,null,0,4,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[2],"matched":null},
+    {"at":5,"threads":[[1,[5,null,5,null,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,1],"matched":null},
+    {"at":6,"threads":[[1,[5,null,5,null,null,null]],[4,[5,null,5,6,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2],"matched":null},
+    {"at":7,"threads":[[1,[5,null,5,null,null,null]],[4,[5,null,5,7,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2],"matched":null},
+    {"at":8,"threads":[[1,[5,null,5,null,null,null]],[4,[5,null,5,8,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[1,2],"matched":null},
+    {"at":9,"threads":[[6,[5,null,5,8,9,null]],[1,[9,null,9,null,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,1,2],"matched":null},
+    {"at":10,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,10]],[1,[9,null,9,null,null,null]],[4,[9,null,9,10,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":11,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,11]],[1,[9,null,9,null,null,null]],[4,[9,null,9,11,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":12,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,12]],[1,[9,null,9,null,null,null]],[4,[9,null,9,12,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":13,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,13]],[1,[9,null,9,null,null,null]],[4,[9,null,9,13,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":14,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,14]],[1,[9,null,9,null,null,null]],[4,[9,null,9,14,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":15,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,15]],[1,[9,null,9,null,null,null]],[4,[9,null,9,15,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":16,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,16]],[1,[9,null,9,null,null,null]],[4,[9,null,9,16,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,2,4],"matched":null},
+    {"at":17,"threads":[[6,[5,null,5,8,9,null]],[9,[5,null,5,8,9,17]],[1,[9,null,9,null,null,null]],[4,[9,null,9,17,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[1,4],"matched":null},
+    {"at":18,"threads":[[10,[5,null,5,8,9,17]],[1,[18,null,18,null,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,1,2],"matched":null},
+    {"at":19,"threads":[[11,[5,null,5,8,9,17]],[1,[18,null,18,null,null,null]],[4,[18,null,18,19,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,1,3],"matched":null},
+    {"at":20,"threads":[[12,[5,null,5,8,9,17]],[1,[18,null,18,null,null,null]],[4,[18,null,18,20,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[0,1,3],"matched":null},
+    {"at":21,"threads":[[13,[5,21,5,8,9,17]],[1,[18,null,18,null,null,null]],[4,[18,null,18,21,null,null]],[15,[null,null,null,null,null,null]]],"advanced":[],"matched":0},
+  ],
+  // Each box lists the states that wait, most preferred first.
+  boxes: [[1,15],[1,4,15],[6,1,15],[6,9,1,4,15],[10,1,15],[11,1,4,15],[12,1,4,15],[13],[]],
+  moves: [
+    {"at":0,"class":5,"from":0,"to":1,"built":true,"matched":false},
+    {"at":1,"class":2,"from":1,"to":1,"built":true,"matched":false},
+    {"at":2,"class":2,"from":1,"to":1,"built":false,"matched":false},
+    {"at":3,"class":2,"from":1,"to":1,"built":false,"matched":false},
+    {"at":4,"class":0,"from":1,"to":0,"built":true,"matched":false},
+    {"at":5,"class":2,"from":0,"to":1,"built":true,"matched":false},
+    {"at":6,"class":2,"from":1,"to":1,"built":false,"matched":false},
+    {"at":7,"class":2,"from":1,"to":1,"built":false,"matched":false},
+    {"at":8,"class":3,"from":1,"to":2,"built":true,"matched":false},
+    {"at":9,"class":2,"from":2,"to":3,"built":true,"matched":false},
+    {"at":10,"class":6,"from":3,"to":3,"built":true,"matched":false},
+    {"at":11,"class":2,"from":3,"to":3,"built":true,"matched":false},
+    {"at":12,"class":2,"from":3,"to":3,"built":false,"matched":false},
+    {"at":13,"class":2,"from":3,"to":3,"built":false,"matched":false},
+    {"at":14,"class":2,"from":3,"to":3,"built":false,"matched":false},
+    {"at":15,"class":4,"from":3,"to":3,"built":true,"matched":false},
+    {"at":16,"class":2,"from":3,"to":3,"built":false,"matched":false},
+    {"at":17,"class":1,"from":3,"to":4,"built":true,"matched":false},
+    {"at":18,"class":4,"from":4,"to":5,"built":true,"matched":false},
+    {"at":19,"class":6,"from":5,"to":6,"built":true,"matched":false},
+    {"at":20,"class":5,"from":6,"to":7,"built":true,"matched":false},
+    {"at":21,"class":0,"from":7,"to":8,"built":true,"matched":true},
+  ],
+  result: [5,21,5,8,9,17],
+};
+
+// /(a+)+$/ against n letters a and one "!", in Chromium 158. Milliseconds, one run.
+// Not measured: this engine. It was not written yet, so the sheets say only what
+// the page clock (0.1 ms) could say.
+const RACE = {
+  pattern: "(a+)+$",
+  browser: [[20, 14.6], [21, 29.1], [22, 57.9], [23, 127.8], [24, 252.4], [25, 688.4], [26, 1122.7], [27, 2461.1], [28, 3471.5], [29, 7664.2]],
+  limit: 5000,
+};

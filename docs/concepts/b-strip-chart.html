@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept B: the strip chart</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root { --paper: #eef6ea; --grid: #a9cba4; --ink: #0f2a3d; --note: #36536a; --red: #c4102c; --blue: #1748bd; --brown: #7d4a00; --violet: #7a2a96; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 400 14px/1.4 B612, sans-serif; }
+h1 { font: 700 20px/1 B612; }
+h2 { font: 700 17px/1.2 B612; }
+header { display: flex; align-items: center; gap: 18px; height: 72px; padding: 0 32px; background: var(--ink); color: #fff; }
+header label { display: flex; align-items: center; gap: 10px; }
+.field { background: var(--paper); color: var(--ink); height: 46px; padding: 0 12px; font: 500 19px/46px 'IBM Plex Mono'; white-space: pre; }
+.field b { padding: 5px 0; background: #cfe0f8; box-shadow: inset 0 -3px var(--blue); } .field b.red { background: #f7ccd1; box-shadow: inset 0 -3px var(--red); }
+.field b.first { background: var(--red); color: #fff; box-shadow: none; }
+.keys { margin-left: auto; display: flex; gap: 6px; }
+.keys button { height: 46px; min-width: 50px; border: 0; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 15px B612; padding: 0 12px; }
+.keys svg { width: 20px; height: 20px; fill: currentColor; }
+svg { display: block; } svg text { fill: var(--ink); font-family: B612; }
+svg .m { font-family: 'IBM Plex Mono'; }
+#chart { width: 1440px; height: 520px; }
+.low { display: grid; grid-template-columns: 846px 1fr; gap: 34px; padding: 0 32px; }
+.low p { color: var(--note); max-width: 92ch; }
+.phone { display: none; }
+@media (max-width: 700px) {
+  body { padding-bottom: 72px; }
+  header { height: auto; flex-wrap: wrap; padding: 6px 10px; gap: 5px; }
+  header h1 { display: none; } header label { flex: 1 0 100%; } header label span:first-child { width: 48px; font-size: 13px; }
+  .field { flex: 1; height: 44px; font-size: 16px; line-height: 44px; }
+  .keys { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--ink); padding: 9px 10px; } .keys button { flex: 1; height: 50px; } .keys button.play { flex: 2; }
+  #chart, .desk { display: none; } .phone { display: block; }
+  .low { display: block; padding: 0 10px; } .low section { padding-top: 20px; }
+}
+</style>
+<body>
+<header>
+  <h1>regex-lens</h1>
+  <label><span>Pattern</span><span class="field" id="pattern"></span></label>
+  <label><span>Text</span><span class="field">mail ada@lovelace.com now</span></label>
+  <div class="keys fixed">
+    <button aria-label="Back one letter"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM21 4v16L9 12z"/></svg></button>
+    <button class="play"><svg viewBox="0 0 24 24"><path d="M5 3l16 9L5 21z"/></svg>Play</button>
+    <button aria-label="On one letter"><svg viewBox="0 0 24 24"><path d="M16 4h4v16h-4zM3 4v16l12-8z"/></svg></button>
+  </div>
+</header>
+<svg id="chart" viewBox="0 0 1440 520"></svg>
+<svg id="feed" class="phone" viewBox="0 0 390 664" width="390" height="664"></svg>
+<div class="low">
+  <section>
+    <h2>Boxes so far</h2>
+    <p>A box is one column of the chart. The arrows are the table; <b style="font-family:'IBM Plex Mono'">\w</b> there means a letter the pattern doesn’t name.</p>
+    <svg id="boxes" class="desk" viewBox="0 0 846 236" width="846" height="236"></svg>
+    <svg id="boxesPhone" class="phone" viewBox="0 0 370 236" width="370" height="236"></svg>
+  </section>
+  <section>
+    <h2>Time to say no, <span style="font-family:'IBM Plex Mono'">(a+)+$</span></h2>
+    <p>The text is a row of a’s, then “!”.</p>
+    <svg id="race" class="desk" viewBox="0 0 496 236" width="496" height="236"></svg>
+    <svg id="racePhone" class="phone" viewBox="0 0 370 236" width="370" height="236"></svg>
+  </section>
+</div>
+<script src="run.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const AT = RUN.at, LANES = [15, 1, 4, 6, 9, 10, 11, 12, 13];
+const NAMES = ['any', '\\w', '@', '\\w', '\\.', 'c', 'o', 'm', 'match'];
+const WORDS = ['start later', 'letter or digit', 'at sign', 'letter or digit', 'dot', '', '', '', ''];
+const PEN = { null: '#0f2a3d', 0: '#7d4a00', 5: '#c4102c', 9: '#1748bd', 18: '#7a2a96' };
+const NEXT = { 15: [1, 15], 1: [1, 4], 4: [6], 6: [6, 9], 9: [10], 10: [11], 11: [12], 12: [13], 13: [] };
+const lane = s => LANES.indexOf(s);
+
+// Every move a thread really made: [at, from lane, to lane, where it began].
+const tracks = RUN.steps.slice(0, -1).flatMap((st, i) => {
+  const free = new Map(RUN.steps[i + 1].threads.map(t => [t[0], t[1][0]]));
+  return st.advanced.flatMap(a => NEXT[st.threads[a][0]].filter(n => free.has(n)).map(n => {
+    const from = free.get(n); free.delete(n);
+    return [st.at, lane(st.threads[a][0]), lane(n), from];
+  }));
+});
+
+const p = RUN.pattern, lit = RUN.steps[AT].threads.map(t => [RUN.insts[t[0]].span, t[1][0]]).filter(s => s[0][1] > s[0][0]);
+let html = '';
+for (let i = 0; i < p.length;) {
+  const k = lit.findIndex(s => s[0][0] === i);
+  if (k < 0) { html += p[i++]; continue; }
+  html += `<b class="${k ? lit[k][1] === 5 ? 'red' : '' : 'first'}">${p.slice(...lit[k][0])}</b>`; i = lit[k][0][1];
+}
+$('pattern').innerHTML = html;
+
+// px(at, lane) places a point; both charts share everything else.
+function traces(px, r, big) {
+  const seg = (a, l1, l2, o) => { const [x1, y1] = px(a, l1), [x2, y2] = px(a + 1, l2); return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${PEN[o]}" stroke-width="${o === 5 ? 4.5 : 3}" fill="none" ${a >= AT ? 'opacity=".55" stroke-dasharray="3 4"' : ''}/>`; };
+  let s = tracks.filter(t => t[1] === 0 || t[3] !== 5).map(t => seg(...t)).join('') + tracks.filter(t => t[1] !== 0 && t[3] === 5).map(t => seg(...t)).join('');
+  for (const st of RUN.steps) st.threads.forEach(([q, slots], i) => {
+    const [x, y] = px(st.at, lane(q)), c = PEN[slots[0]], on = st.advanced.includes(i);
+    if (st.at === AT) s += `<circle cx="${x}" cy="${y}" r="${big}" fill="${i ? '#fff' : c}" stroke="${c}" stroke-width="3.5"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="700" style="fill:${i ? c : '#fff'}">${i + 1}</text>`;
+    else if (st.at > AT) s += q === 13 ? `<circle cx="${x}" cy="${y}" r="${r + 3}" fill="#eef6ea" stroke="${c}" stroke-width="3"/>` : '';
+    else s += on ? `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>` : `<path d="M${x-r} ${y-r}l${2*r} ${2*r}m0 ${-2*r}l${-2*r} ${2*r}" stroke="${c}" stroke-width="2.6"/>`;
+  });
+  return s;
+}
+const box = (x, y, w, h, i, was) => {
+  const n = RUN.moves[i].from, fresh = RUN.moves.findIndex(m => m.from === n) === i, later = i > AT;
+  return `<g ${later ? 'opacity=".45"' : ''}><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fresh && !later ? '#0f2a3d' : '#fff'}" stroke="#0f2a3d" stroke-width="2" ${later ? 'stroke-dasharray="3 3"' : ''}/>` +
+    (later ? '' : `<text class="m" x="${x + w/2}" y="${y + h/2 + 6}" text-anchor="middle" font-size="17" font-weight="700" style="fill:${fresh ? '#fff' : '#0f2a3d'}">${n}</text>`) + '</g>';
+};
+
+{ // The wide chart: text runs right, the pattern runs down.
+  const X = 342, W = 42, Y = 104, H = 36, px = (a, l) => [X + a * W + W / 2, Y + l * H + H / 2];
+  let s = '';
+  for (let a = 0; a <= 25; a++) s += `<path d="M${X + a*W} 28V${Y + 9*H}" stroke="#a9cba4"/>`;
+  for (let l = 0; l <= 9; l++) s += `<path d="M${X} ${Y + l*H}H${X + 25*W}" stroke="#a9cba4"/>`;
+  s += `<rect x="${X + 5*W}" y="28" width="${3*W}" height="56" fill="#f7ccd1"/><rect x="${X + 9*W}" y="28" width="${7*W}" height="56" fill="#f7ccd1"/>`;
+  s += `<text x="${X + 6.5*W}" y="21" text-anchor="middle" font-size="14">group 1</text><text x="${X + 12.5*W}" y="21" text-anchor="middle" font-size="14">group 2, so far</text>`;
+  s += `<path d="M${X + 5*W + 2} 86H${X + 16*W - 2}" stroke="#c4102c" stroke-width="5"/>`;
+  s += `<rect x="${X + AT*W}" y="28" width="${W}" height="${Y + 9*H + 62 - 28}" fill="#ffd95c"/><rect x="${X + AT*W}" y="28" width="${W}" height="56" fill="#0f2a3d"/>`;
+  [...RUN.text].forEach((c, a) => { s += `<text class="m" x="${X + a*W + W/2}" y="65" text-anchor="middle" font-size="25" font-weight="700" style="fill:${a === AT ? '#fff' : '#0f2a3d'}">${c}</text>`; if (c === ' ') s += `<path d="M${X + a*W + 13} 60v6h16v-6" fill="none" stroke="#0f2a3d" stroke-width="2"/>`; });
+  s += `<text x="32" y="50" font-size="14">Text</text><text x="32" y="69" font-size="14" style="fill:#36536a">drag the yellow column to scrub</text>`;
+  // The machine itself is the axis.
+  const gx = 268, live = new Map(RUN.steps[AT].threads.map((t, i) => [lane(t[0]), [i + 1, PEN[t[1][0]]]]));
+  s += `<path d="M${gx} ${Y + H/2}V${Y + 8.5*H}" stroke="#0f2a3d" stroke-width="3"/>`;
+  for (const l of [0, 1, 3]) { const y = Y + (l + .5) * H; s += `<path d="M${gx + 11} ${y + 8}C${gx + 52} ${y + 17} ${gx + 52} ${y - 17} ${gx + 15} ${y - 8}" fill="none" stroke="#0f2a3d" stroke-width="3"/><path d="M${gx + 12} ${y - 6}l11 -7l0 11z" fill="#0f2a3d"/>`; }
+  NAMES.forEach((n, l) => {
+    const y = Y + (l + .5) * H, q = live.get(l);
+    s += `<text class="m" x="236" y="${y + 7}" text-anchor="end" font-size="19" font-weight="700">${n}</text><text x="32" y="${y + 5}" font-size="14" style="fill:#36536a">${WORDS[l]}</text>`;
+    s += `<circle cx="${gx}" cy="${y}" r="13" fill="${q ? q[0] === 1 ? q[1] : '#fff' : '#eef6ea'}" stroke="${q ? q[1] : '#0f2a3d'}" stroke-width="${q ? 4 : 2.5}"/>`;
+    if (q) s += `<text x="${gx}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="700" style="fill:${q[0] === 1 ? '#fff' : q[1]}">${q[0]}</text>`;
+    if (l === 8) s += `<circle cx="${gx}" cy="${y}" r="7" fill="none" stroke="#0f2a3d" stroke-width="2.5"/>`;
+  });
+  s += traces(px, 5, 13);
+  const by = Y + 9*H + 14;
+  for (let a = 0; a <= 21; a++) {
+    s += box(X + a*W + 5, by, 32, 32, a);
+    if (a < 21) { const x = X + (a + 1) * W, built = RUN.moves[a].built; s += a > AT ? '' : built ? `<path d="M${x} ${by + 8}l8 8l-8 8l-8 -8z" fill="#c4102c" stroke="#eef6ea" stroke-width="1.5"/>` : `<path d="M${x - 5} ${by + 16}h10" stroke="#0f2a3d" stroke-width="3"/>`; }
+  }
+  s += `<text x="32" y="${by + 14}" font-size="14" font-weight="700">Box number</text><text x="32" y="${by + 33}" font-size="14" style="fill:#36536a">same lanes in use, same box</text>`;
+  const ky = by + 60;
+  s += `<path d="M${X + 13} ${ky - 13}l8 8l-8 8l-8 -8z" fill="#c4102c"/><text x="${X + 30}" y="${ky}" font-size="14">move worked out: 9</text><path d="M${X + 196} ${ky - 5}h14" stroke="#0f2a3d" stroke-width="3"/><text x="${X + 220}" y="${ky}" font-size="14">already in the table: 7, and this one</text>`;
+  s += `<path d="M${X + 506} ${ky - 11}l12 12m0 -12l-12 12" stroke="#0f2a3d" stroke-width="2.6"/><text x="${X + 528}" y="${ky}" font-size="14">letter refused</text>`;
+  s += `<circle cx="${X + 752}" cy="${ky - 5}" r="9" fill="#c4102c"/><text x="${X + 752}" y="${ky - .5}" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">1</text><text x="${X + 770}" y="${ky}" font-size="14">wins if several match</text>`;
+  s += `<path d="M${X + AT*W + 12} ${ky - 8}h18m-18 5h18" stroke="#0f2a3d" stroke-width="2"/>`;
+  $('chart').innerHTML = s;
+}
+
+{ // The phone chart: the paper feeds down, the pattern runs across.
+  const X = 48, W = 33, Y = 84, H = 26, px = (a, l) => [X + (l + .5) * W, Y + (a + .5) * H];
+  let s = '';
+  for (let l = 0; l <= 9; l++) s += `<path d="M${X + l*W} ${Y - 4}V${Y + 22*H}" stroke="#a9cba4"/>`;
+  for (let a = 0; a <= 22; a++) s += `<path d="M10 ${Y + a*H}H380" stroke="#a9cba4"/>`;
+  s += `<rect x="10" y="${Y + 5*H}" width="36" height="${3*H}" fill="#f7ccd1"/><rect x="10" y="${Y + 9*H}" width="36" height="${7*H}" fill="#f7ccd1"/><path d="M8 ${Y + 5*H + 1}V${Y + 16*H - 1}" stroke="#c4102c" stroke-width="5"/>`;
+  s += `<rect x="10" y="${Y + AT*H}" width="374" height="${H}" fill="#ffd95c"/><rect x="10" y="${Y + AT*H}" width="36" height="${H}" fill="#0f2a3d"/>`;
+  [...RUN.text].slice(0, 22).forEach((c, a) => { s += c === ' ' ? `<path d="M21 ${Y + a*H + 14}v5h14v-5" fill="none" stroke="#0f2a3d" stroke-width="2"/>` : `<text class="m" x="28" y="${Y + a*H + 19}" text-anchor="middle" font-size="18" font-weight="700" style="fill:${a === AT ? '#fff' : '#0f2a3d'}">${c}</text>`; });
+  const gy = 62, live = new Map(RUN.steps[AT].threads.map((t, i) => [lane(t[0]), [i + 1, PEN[t[1][0]]]]));
+  s += `<path d="M${X + W/2} ${gy}H${X + 8.5*W}" stroke="#0f2a3d" stroke-width="3"/>`;
+  for (const l of [0, 1, 3]) { const x = X + (l + .5) * W; s += `<path d="M${x + 7} ${gy - 8}C${x + 15} ${gy - 32} ${x - 15} ${gy - 32} ${x - 7} ${gy - 10}" fill="none" stroke="#0f2a3d" stroke-width="2.5"/>`; }
+  NAMES.forEach((n, l) => {
+    const x = X + (l + .5) * W, q = live.get(l);
+    s += `<text class="m" x="${x + (l === 8 ? 2 : 0)}" y="22" text-anchor="middle" font-size="${l === 8 ? 12 : n === 'any' ? 14 : 16}" font-weight="700">${n}</text>`;
+    s += `<circle cx="${x}" cy="${gy}" r="11.5" fill="${q ? q[0] === 1 ? q[1] : '#fff' : '#eef6ea'}" stroke="${q ? q[1] : '#0f2a3d'}" stroke-width="${q ? 3.5 : 2}"/>`;
+    if (q) s += `<text x="${x}" y="${gy + 5}" text-anchor="middle" font-size="13" font-weight="700" style="fill:${q[0] === 1 ? '#fff' : q[1]}">${q[0]}</text>`;
+  });
+  s += `<text x="28" y="22" text-anchor="middle" font-size="12">Text</text><text x="366" y="22" text-anchor="middle" font-size="12">Box</text>`;
+  s += traces(px, 4, 10.5);
+  for (let a = 0; a <= 21; a++) s += box(352, Y + a*H + 2, 28, 22, a);
+  $('feed').innerHTML = s;
+}
+
+// The table as a drawing: boxes and the arrows found so far.
+function drawBoxes(id, left, w, gap, size) {
+  const top = 46, h = 19, x = i => left + i * (w + gap), r = Math.min(48, gap);
+  let s = `<defs><marker id="${id}-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f2a3d"/></marker><marker id="${id}-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c4102c"/></marker></defs>`;
+  const arrow = (d, hot) => `<path d="${d}" fill="none" stroke="${hot ? '#c4102c' : '#0f2a3d'}" stroke-width="${hot ? 4.5 : 2.5}" marker-end="url(#${id}-${hot ? 'b' : 'a'})"/>`;
+  const lab = (x, y, t, a = 'middle') => `<text class="m" x="${x}" y="${y}" text-anchor="${a}" font-size="${size}" font-weight="700">${t}</text>`;
+  s += arrow(`M${x(0) + w} 100H${x(1) - 2}`) + lab(x(0) + w + gap/2, 92, 'm, \\w');
+  s += arrow(`M${x(1)} 172H${x(0) + w + 2}`) + lab(x(0) + w + gap/2, 192, 'space');
+  s += arrow(`M${x(1) + w} 130H${x(2) - 2}`) + lab(x(1) + w + gap/2, 122, '@');
+  s += arrow(`M${x(2) + w} 130H${x(3) - 2}`) + lab(x(2) + w + gap/2, 122, '\\w');
+  s += arrow(`M${x(1) + w} 84C${x(1) + w + r} 84 ${x(1) + w + r} 56 ${x(1) + w + 2} 58`) + lab(x(1) + w + (r < 48 ? 8 : r*.76 + 4), r < 48 ? 44 : 75, '\\w', 'start');
+  s += arrow(`M${x(3) + w} 94C${x(3) + w + r} 94 ${x(3) + w + r} 58 ${x(3) + w + 3} 60`, 1) + lab(x(3) + w + (r < 48 ? 4 : 44), r < 48 ? 34 : 71, 'c, o,', 'start') + lab(x(3) + w + (r < 48 ? 4 : 44), r < 48 ? 50 : 91, '\\w', 'start');
+  RUN.boxes.slice(0, 4).forEach((b, i) => {
+    const now = i === 3;
+    s += `<text class="m" x="${x(i) + w/2}" y="38" text-anchor="middle" font-size="22" font-weight="700">${i}</text><rect x="${x(i)}" y="${top}" width="${w}" height="${9*h}" fill="#fff" stroke="#0f2a3d" stroke-width="${now ? 4 : 2}"/>`;
+    LANES.forEach((q, l) => { if (b.includes(q)) s += `<rect x="${x(i) + 4}" y="${top + l*h + 1.5}" width="${w - 8}" height="${h - 3}" fill="#0f2a3d"/><text class="m" x="${x(i) + w/2}" y="${top + l*h + 14.5}" text-anchor="middle" font-size="14" style="fill:#fff">${NAMES[l]}</text>`; else s += `<path d="M${x(i) + w/2 - 5} ${top + (l + .5)*h}h10" stroke="#a9cba4" stroke-width="2"/>`; });
+  });
+  $(id).innerHTML = s;
+}
+drawBoxes('boxes', 40, 70, 146, 15);
+drawBoxes('boxesPhone', 2, 52, 42, 12.5);
+
+// Milliseconds against letters, on the same paper.
+function drawRace(id, dx, size) {
+  const X = n => 44 + (n - 20) * dx, end = X(29), Yy = ms => 200 - ms / 5000 * 180;
+  let s = '';
+  for (let v = 0; v <= 5; v++) s += `<path d="M44 ${Yy(v*1000)}H${X(30)}" stroke="#a9cba4"/><text x="36" y="${Yy(v*1000) + 5}" text-anchor="end" font-size="14">${v} s</text>`;
+  for (let n = 20; n <= 30; n += 2) s += `<path d="M${X(n)} 20V200" stroke="#a9cba4"/><text x="${X(n)}" y="222" text-anchor="middle" font-size="14">${n}${n === 20 ? ' a' : ''}</text>`;
+  const pts = RACE.browser.slice(0, -1).map(([n, ms]) => [X(n), Yy(ms)]);
+  s += `<path d="M${pts.map(q => q.join(' ')).join('L')}L${end} ${Yy(5000)}" fill="none" stroke="#c4102c" stroke-width="4"/>` + pts.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4.5" fill="#c4102c"/>`).join('');
+  s += `<path d="M${end - 8} 12l16 16m0 -16l-16 16" stroke="#c4102c" stroke-width="4"/><path d="M44 198H${end}" stroke="#1748bd" stroke-width="5"/>`;
+  s += `<g paint-order="stroke" stroke="#eef6ea" stroke-width="5" stroke-linejoin="round"><text x="${end - 16}" y="17" text-anchor="end" font-size="${size}" font-weight="700" style="fill:#c4102c">This browser’s RegExp: stopped at 5 s</text><text x="${X(27) + 4}" y="168" font-size="15" font-weight="700" style="fill:#1748bd">regex-lens</text><text x="${X(27) + 4}" y="187" font-size="15" font-weight="700" style="fill:#1748bd">under 0.1 ms</text></g>`;
+  $(id).innerHTML = s;
+}
+drawRace('race', 43, 15);
+drawRace('racePhone', 31, 13.5);
+</script>
+</body>
+</html>
