@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>regex-lens</title>
+<meta name="description" content="A regular expression engine, drawn while it runs.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+
+<header>
+  <h1>regex-lens</h1>
+  <div class="entry" id="pattern-entry">
+    <label for="pattern">Pattern</label>
+    <div class="field">
+      <div class="marks" id="marks" aria-hidden="true"></div>
+      <input id="pattern" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+        maxlength="2000" placeholder="empty: matches anywhere" aria-describedby="error">
+      <p id="error" role="alert" hidden></p>
+    </div>
+  </div>
+  <div class="flags" role="group" aria-label="Flags">
+    <button type="button" data-flag="i" aria-label="i: ignore case" title="ignore case">i</button>
+    <button type="button" data-flag="m" aria-label="m: ^ and $ work at every line" title="^ and $ work at every line">m</button>
+    <button type="button" data-flag="s" aria-label="s: dot takes line ends too" title="dot takes line ends too">s</button>
+    <button type="button" data-flag="U" aria-label="U: swap greedy and lazy" title="swap greedy and lazy">U</button>
+  </div>
+  <div class="entry" id="text-entry">
+    <label for="text">Text</label>
+    <div class="field">
+      <textarea id="text" rows="1" wrap="off" autocomplete="off" autocapitalize="off" autocorrect="off"
+        spellcheck="false" maxlength="5000" placeholder="empty"></textarea>
+    </div>
+  </div>
+  <div class="keys" role="group" aria-label="Playback">
+    <button type="button" id="back" aria-label="Back one letter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM21 4v16L9 12z"/></svg></button>
+    <button type="button" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-shape" d="M5 3l16 9L5 21z"/></svg><span id="play-word">Play</span></button>
+    <button type="button" id="on" aria-label="On one letter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h4v16h-4zM3 4v16l12-8z"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <p class="what">A regular expression engine,<br>drawn while it runs.</p>
+    <div class="examples">
+      <div id="examples" role="group" aria-label="Examples"></div>
+      <p id="lesson"></p>
+    </div>
+  </div>
+
+  <div class="now">
+    <p class="which"><span id="which"></span> <button type="button" id="next-match" hidden>Next match</button></p>
+    <div>
+      <p id="explanation" aria-live="polite"></p>
+      <p id="captures"></p>
+    </div>
+  </div>
+
+  <section id="chart" class="chart" tabindex="0" aria-label="Strip chart: the text along one side, the places in the pattern along the other"></section>
+  <p id="cut" hidden></p>
+  <div id="legend" class="legend"></div>
+
+  <div class="low">
+    <section aria-labelledby="boxes-title">
+      <h2 id="boxes-title">Boxes so far</h2>
+      <p>A box is one column of the chart: the set of places being read. Each arrow is a move in the table, with the
+        letters that took it. Letters the pattern can’t tell apart share one move.</p>
+      <div id="boxes" class="boxes" tabindex="0" role="group" aria-label="Boxes and the moves between them"></div>
+    </section>
+    <section aria-labelledby="race-title">
+      <h2 id="race-title">The race: time to say no</h2>
+      <form id="race">
+        <label>Pattern <input name="pattern" value="(a+)+$" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+        <label>Repeat <input name="repeat" value="a" maxlength="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+        <label>then <input name="ending" value="!" maxlength="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+        <button>Run the race</button>
+      </form>
+      <div id="race-plot"></div>
+      <div id="race-result" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+
+<footer>regex-lens. A regular expression engine, drawn while it runs.</footer>
+<script type="module" src="main.js"></script>
+</html>

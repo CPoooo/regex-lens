@@ -1,0 +1,7 @@
+{
+  "name": "regex-lens-page-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node page.mjs" },
+  "devDependencies": { "playwright-core": "^1.50.0" }
+}
