@@ -3,8 +3,8 @@ export function readAddress() {
   const saved = new URLSearchParams(location.hash.slice(1));
   if (!saved.has("p")) return null;
   return {
-    pattern: saved.get("p"),
-    text: (saved.get("t") ?? "").slice(0, 5000),
+    pattern: saved.get("p").slice(0, 2000),
+    text: (saved.get("t") ?? "").slice(0, 2000),
     flags: [..."imsU"].filter((flag) => saved.get("f")?.includes(flag)).join(""),
   };
 }

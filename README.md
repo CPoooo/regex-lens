@@ -8,7 +8,7 @@ never exponentially, whatever the pattern.
 
 ## Run it
 
-You need Rust 1.85 or later.
+You need Rust 1.85 or later. The tests need the latest stable Rust.
 
 ```sh
 cargo install --path crates/cli       # installs the `lens` command
@@ -62,17 +62,24 @@ assert_eq!(&slots[..4], &[Some(4), Some(11), Some(4), Some(8)]);
 | Against | Result | Command |
 | --- | --- | --- |
 | The Rust `regex` crate's own test suite | 763 pass, 0 fail, 444 skipped | `cargo run --release -p proof -- suite` |
-| The `regex` crate on random patterns and texts, 60 s | 589,886 patterns, 3,914,585 texts, 0 differences | `cargo run --release -p proof -- fuzz --seconds 60 --seed 3 --threads 4` |
+| The `regex` crate on random patterns and texts, 60 s | 403,529 patterns compared on 3,877,489 texts, 0 differences | `cargo run --release -p proof -- fuzz --seconds 60 --seed 3 --threads 4` |
 | The `regex` crate's Unicode 16 tables | all 1,112,064 characters the same | `cargo test -p regex-lens --test unicode_tables` |
 | GNU `grep` | 26 patterns with 16 sets of options, same output | `cargo test -p regex-lens-cli` |
-| The page in Chromium, at desktop and phone size | 108 checks pass | `node web/tests/page.mjs` |
+| The page in Chromium, at desktop and phone size | 111 checks pass | `node web/tests/page.mjs` |
 
 Each skipped test is counted under a reason: most need syntax this engine turns down, sets
 of patterns, or a kind of search it doesn't have. The fuzzer sets aside texts where the two
 are known to differ. With broken UTF-8, the byte version of the `regex` crate can match an
 empty string inside a character, and finds `\b` after a stray byte that follows a letter.
 
-How many patterns the fuzzer gets through in 60 seconds depends on the machine.
+How far the fuzzer gets in 60 seconds depends on the machine. It tried 584,234 patterns in that
+run. The rest were turned down by both engines, or use syntax only the `regex` crate has.
+
+The page test needs a browser. Before the first run:
+
+```sh
+cd web/tests && npm install && npx playwright-core install chromium
+```
 
 ### Patterns that hang other engines
 
@@ -141,9 +148,13 @@ has the interfaces between the parts and the papers followed.
 - `\p{...}` classes, `(?x)`, `(?R)`, `(?-u)` and half word boundaries. The error says so.
 - Search for many patterns at once, or replace text.
 - Skip ahead to a literal the pattern needs.
-- Finding one match takes time proportional to text times pattern. Finding *every* match can
-  take that once per match, which adds up on patterns like `.*[^A-Z]|[A-Z]`.
-- `lens` reads piped input to its end before it prints, so it can't follow a growing log.
+- Finding one match takes time proportional to text times pattern, and working out its groups up
+  to that times the number of groups. Finding *every* match can take that once per match, which
+  adds up on patterns like `.*[^A-Z]|[A-Z]`.
+- Patterns that would need more than 50,000 states or very large tables are refused. The page
+  stops at 1,000 states.
+- `lens` reads each file into memory, and piped input to its end before it prints, so it can't
+  follow a growing log.
 
 ## Licence
 

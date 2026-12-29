@@ -18,6 +18,10 @@ jobs:
       - run: cargo test --workspace
       - run: cargo run --release -p proof -- suite
       - run: cargo run --release -p proof -- fuzz --seconds 60 --seed ${{ github.run_number }} --threads 4
+      - name: the library and the command on the oldest Rust they promise
+        run: |
+          rustup toolchain install 1.85 --profile minimal
+          cargo +1.85 build -p regex-lens -p regex-lens-cli --target-dir target/oldest
       - run: ./scripts/build-web.sh
       - name: the page, in a real browser
         working-directory: web/tests

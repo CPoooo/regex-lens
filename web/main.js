@@ -241,15 +241,14 @@ function openExample(example, button) {
 
 function chooseExample(chosen) {
   for (const button of $("examples").children) button.setAttribute("aria-pressed", button === chosen);
-  if (chosen) return;
-  // Inside a frame nobody sees the address.
-  const share = window.top === window ? " The address of this page now holds it, so you can share it." : "";
-  $("lesson").textContent = `Your own pattern.${share}`;
 }
 
 function edited() {
   chooseExample(null);
   search();
+  // Inside a frame nobody sees the address, and a broken pattern isn't saved.
+  const share = window.top === window && !stale ? " The address of this page now holds it, so you can share it." : "";
+  $("lesson").textContent = `Your own pattern.${share}`;
 }
 
 function listen() {
@@ -258,8 +257,10 @@ function listen() {
   $("pattern").addEventListener("scroll", () => ($("marks").scrollLeft = $("pattern").scrollLeft));
   for (const button of flagButtons) {
     button.addEventListener("click", () => {
-      button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") !== "true");
+      const on = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", on);
       edited();
+      if (on) $("lesson").textContent = `${button.dataset.flag}: ${button.title}.`;
     });
   }
   $("back").addEventListener("click", () => stepBy(-1));
@@ -290,7 +291,7 @@ async function start() {
   }
   listen();
   if (!openAddress()) openExample(EXAMPLES[0], $("examples").firstChild);
-  setUpRace({ form: $("race"), plot: $("race-plot"), result: $("race-result") }, engine);
+  setUpRace({ form: $("race"), plot: $("race-plot"), result: $("race-result") });
   document.body.classList.add("ready");
 }
 

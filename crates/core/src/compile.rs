@@ -44,7 +44,8 @@ pub const DEFAULT_STATE_LIMIT: usize = 50_000;
 /// # Errors
 ///
 /// [`ErrorKind::TooBig`] if the program would have more than `state_limit`
-/// states. The span is the repetition responsible, if there is one.
+/// states, or its tables would be too large. The span is the repetition
+/// responsible, if there is one.
 pub fn compile(
     ast: &Ast,
     groups: usize,
@@ -72,14 +73,18 @@ pub fn compile(
         Direction::Forward => builder.search_loop(Span::new(before, before)),
         Direction::Reverse => 0,
     };
-    Ok(Program::new(
+    Program::new(
         builder.insts,
         builder.spans,
         0,
         search_start,
         direction,
         groups,
-    ))
+    )
+    .ok_or_else(|| {
+        let message = "too big: this tells too many characters apart";
+        Error::new(ErrorKind::TooBig, message, ast.span)
+    })
 }
 
 /// A piece of pattern that takes at least one state.

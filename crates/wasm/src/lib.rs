@@ -5,6 +5,7 @@
 
 mod json;
 
+use regex_lens::compile::DEFAULT_STATE_LIMIT;
 use regex_lens::input::{decode, Direction, Input};
 use regex_lens::look::Side;
 use regex_lens::program::{Inst, Program};
@@ -16,6 +17,10 @@ use json::Json;
 /// Matches listed by [`search`] and [`explain`] at most.
 const MAX_MATCHES: usize = 1000;
 
+/// States [`explain`] takes at most. The page draws them all, and it can't be
+/// stopped while it does.
+const MAX_STATES: usize = 1000;
+
 /// Compiles `pattern` and records the first search of `text` that begins at
 /// byte `from`. `flags` is any of the letters `imsU`.
 ///
@@ -24,13 +29,10 @@ const MAX_MATCHES: usize = 1000;
 /// ```
 /// or
 /// ```text
-/// {"tree": "(cat ...)",            printed Ast
-///  "listing": "forward start=...", printed Program
-///  "groups": [null, "name", ...],
+/// {"groups": [null, "name", ...],
 ///  "states": [{"op": "set|any|union|look|save|match", "next": [id, ...],
 ///              "span": [start, end], "label": "..."}],
-///  "start": id, "searchStart": id,
-///  "classes": ["[a-z]", ..., "broken byte", "edge"],
+///  "start": id,
 ///  "symbols": [{"at", "len", "text": "a" or null if broken, "class"}],
 ///  "nfa": {"steps": [{"at", "len", "class", "visited": [id], "advanced": [i],
 ///                     "threads": [{"state", "slots"}], "matched": i or null}],
@@ -42,7 +44,7 @@ const MAX_MATCHES: usize = 1000;
 /// ```
 pub fn explain(pattern: &str, flags: &str, text: &[u8], from: usize, max_steps: usize) -> String {
     let mut j = Json::default();
-    let regex = match compile(pattern, flags) {
+    let regex = match compile(pattern, flags, MAX_STATES) {
         Ok(regex) => regex,
         Err(e) => {
             error(&mut j, &e);
@@ -52,8 +54,6 @@ pub fn explain(pattern: &str, flags: &str, text: &[u8], from: usize, max_steps: 
     let program = regex.forward();
     let input = Input::new(text).span(from.min(text.len()), text.len());
     j.object(|j| {
-        j.key("tree").string(&regex.ast().to_string());
-        j.key("listing").string(&program.to_string());
         j.key("groups")
             .list(regex.group_names(), |j, name| match name {
                 Some(name) => j.string(name),
@@ -61,8 +61,6 @@ pub fn explain(pattern: &str, flags: &str, text: &[u8], from: usize, max_steps: 
             });
         states(j.key("states"), program, pattern);
         j.key("start").number(program.start() as usize);
-        j.key("searchStart").number(program.search_start() as usize);
-        classes(j.key("classes"), program);
         symbols(j.key("symbols"), program, text);
         nfa(j.key("nfa"), &pike::trace(program, &input, max_steps));
         dfa_trace(j.key("dfa"), &dfa::trace(program, &input, max_steps));
@@ -76,7 +74,7 @@ pub fn explain(pattern: &str, flags: &str, text: &[u8], from: usize, max_steps: 
 /// where `states` counts the DFA states that took. Errors are as in [`explain`].
 pub fn search(pattern: &str, flags: &str, text: &[u8]) -> String {
     let mut j = Json::default();
-    match compile(pattern, flags) {
+    match compile(pattern, flags, DEFAULT_STATE_LIMIT) {
         Ok(regex) => j.object(|j| {
             let matches = regex.find_iter(text).take(MAX_MATCHES);
             j.key("matches")
@@ -89,7 +87,7 @@ pub fn search(pattern: &str, flags: &str, text: &[u8]) -> String {
     j.finish()
 }
 
-fn compile(pattern: &str, flags: &str) -> Result<Regex, Error> {
+fn compile(pattern: &str, flags: &str, state_limit: usize) -> Result<Regex, Error> {
     let on = |letter| flags.contains(letter);
     let flags = Flags {
         ignore_case: on('i'),
@@ -99,6 +97,7 @@ fn compile(pattern: &str, flags: &str) -> Result<Regex, Error> {
     };
     let options = Options {
         flags,
+        state_limit,
         ..Options::default()
     };
     Regex::with_options(pattern, options)
@@ -138,27 +137,6 @@ fn states(j: &mut Json, program: &Program, pattern: &str) {
             j.key("label").string(&label);
         });
     });
-}
-
-fn classes(j: &mut Json, program: &Program) {
-    let alphabet = program.alphabet();
-    j.list(0..alphabet.len() as u16, |j, class| {
-        if class == alphabet.invalid() {
-            j.string("broken byte");
-        } else if class == alphabet.edge() {
-            j.string("edge");
-        } else {
-            j.string(&short(&alphabet.members(class).to_string()));
-        }
-    });
-}
-
-/// `\w` alone is 796 ranges, more than anyone wants to read.
-fn short(set: &str) -> String {
-    match set.char_indices().nth(40) {
-        Some((at, _)) => format!("{}…]", &set[..at]),
-        None => set.to_string(),
-    }
 }
 
 fn symbols(j: &mut Json, program: &Program, text: &[u8]) {
@@ -333,6 +311,7 @@ mod tests {
     #[test]
     fn explains_a_search() {
         let out = explain(r"(\w+)@", "", b"hi ada@x", 0, 100);
+        assert!(explain("a{1000}", "", b"", 0, 9).contains("too big"));
         for part in [
             r#""matches":[[3,7,3,6]]"#,
             r#""result":[3,7,3,6]"#,

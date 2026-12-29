@@ -61,8 +61,12 @@ pub struct Program {
     row: usize,
 }
 
+/// The most bits the table behind [`Program::accepts`] may have: 64 MB.
+const MOST_ACCEPT_BITS: usize = 1 << 29;
+
 impl Program {
-    /// Checks and finishes a program.
+    /// Checks and finishes a program. `None` if it tells apart so many
+    /// characters, in so many states, that its table would be too large.
     ///
     /// - `spans[i]` is the piece of pattern `insts[i]` came from.
     /// - `start` begins an anchored match.
@@ -81,7 +85,7 @@ impl Program {
         search_start: StateId,
         direction: Direction,
         groups: usize,
-    ) -> Program {
+    ) -> Option<Program> {
         assert_eq!(insts.len(), spans.len());
         assert!(groups >= 1);
         let ok = |id: StateId| assert!((id as usize) < insts.len(), "no state {id}");
@@ -112,24 +116,21 @@ impl Program {
             Inst::Set { set, .. } => Some(set),
             _ => None,
         });
-        let alphabet = Alphabet::new(sets, lines, words);
+        let alphabet = Alphabet::new(sets, lines, words)?;
         let row = alphabet.len().div_ceil(64);
+        if row * 64 * insts.len() > MOST_ACCEPT_BITS {
+            return None;
+        }
         let mut accepts = vec![0u64; row * insts.len()];
-        for (i, inst) in insts.iter().enumerate() {
-            for class in 0..alphabet.len() as Class {
-                let yes = match inst {
-                    Inst::Set { set, .. } => {
-                        alphabet.sample(class).is_some_and(|c| set.contains(c))
-                    }
-                    Inst::Any { .. } => class != alphabet.edge(),
-                    _ => false,
-                };
-                if yes {
-                    accepts[i * row + class as usize / 64] |= 1 << (class % 64);
-                }
+        for (inst, bits) in insts.iter().zip(accepts.chunks_exact_mut(row)) {
+            let mut accept = |class: Class| bits[class as usize / 64] |= 1 << (class % 64);
+            match inst {
+                Inst::Set { set, .. } => alphabet.classes_in(set).for_each(accept),
+                Inst::Any { .. } => (0..alphabet.edge()).for_each(&mut accept),
+                _ => {}
             }
         }
-        Program {
+        Some(Program {
             insts,
             spans,
             start,
@@ -140,7 +141,7 @@ impl Program {
             alphabet,
             accepts,
             row,
-        }
+        })
     }
 
     pub fn insts(&self) -> &[Inst] {

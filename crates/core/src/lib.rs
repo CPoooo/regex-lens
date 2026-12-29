@@ -7,8 +7,9 @@
 //! 3. [`dfa`] runs it fast, to find where a match starts and ends.
 //! 4. [`pike`] runs it with bookkeeping, to find what each group matched.
 //!
-//! [`Regex`] ties them together. No search takes more time than the length of
-//! the text times the size of the pattern.
+//! [`Regex`] ties them together. Finding a match takes time in proportion to the
+//! length of the text times the size of the pattern, and finding what the groups
+//! matched takes up to that times the number of groups.
 //!
 //! ```
 //! use regex_lens::Regex;

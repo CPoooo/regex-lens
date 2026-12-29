@@ -100,7 +100,8 @@ const highlighted = (page) => page.evaluate(() => document.querySelector("[data-
 
 async function checkCase(page, [pattern, text, flags = "", mistake]) {
   await type(page, pattern, text, flags);
-  const { error, matches } = engine.search(pattern, flags, text);
+  const { error } = engine.explain(pattern, flags, text);
+  const { matches } = engine.search(pattern, flags, text);
   assert.equal(Boolean(error), Boolean(mistake), "the case is not what it says it is");
   if (error) {
     const shown = await page.textContent("#error:not([hidden])");
@@ -222,8 +223,8 @@ await check("the race finishes", async () => {
 await check("the race says so when the browser doesn’t hang", async () => {
   const page = await open(SIZES[1], address, () => {
     window.Worker = class {
-      postMessage() {
-        setTimeout(() => this.onmessage({ data: { ms: 0.004 } }));
+      postMessage({ module }) {
+        setTimeout(() => this.onmessage({ data: module ? { ready: true } : { ms: 0.004 } }));
       }
       terminate() {}
     };
@@ -232,7 +233,7 @@ await check("the race says so when the browser doesn’t hang", async () => {
   await page.context().close();
 });
 
-await check("the race goes on alone when workers are blocked", async () => {
+await check("the race says so when workers are blocked", async () => {
   const page = await open(SIZES[0], address, () => {
     window.Worker = class {
       constructor() {
@@ -240,8 +241,43 @@ await check("the race goes on alone when workers are blocked", async () => {
       }
     };
   });
-  assert.match(await race(page), /may not start a background worker/);
+  await page.click("#race button");
+  await page.waitForFunction(() => /may not start a background worker/.test(document.getElementById("race-result").textContent));
   await page.context().close();
+});
+
+await check("the race stops this engine too, and the page stays usable", async () => {
+  const page = await open(SIZES[0]);
+  await page.fill("#race [name=pattern]", "(a{0,100}){0,100}b");
+  await page.click("#race button");
+  await page.waitForTimeout(500);
+  const started = Date.now();
+  await page.click("#back");
+  assert.ok(Date.now() - started < 500);
+  await page.waitForFunction(() => /your own device/.test(document.getElementById("race-result").textContent), null, { timeout: 60_000 });
+  console.log(await page.innerText("#race-result"));
+  await page.context().close();
+});
+
+await check("large patterns can't freeze the page", async () => {
+  const page = await open(SIZES[0]);
+  await page.fill("#text", "aaaa");
+  for (const [pattern, refused] of [["(?:a?){400}", false], ["(a?){150}", false], ["(?:a?){1000}", true]]) {
+    const started = Date.now();
+    await page.fill("#pattern", pattern);
+    assert.equal(await page.isVisible("#error"), refused, pattern);
+    const spent = Date.now() - started;
+    assert.ok(spent < 1500, `${pattern} took ${spent} ms`);
+  }
+  await page.context().close();
+});
+
+await check("nothing spills over between phone and desktop", async () => {
+  for (const width of [701, 768, 820, 1024]) {
+    const page = await open({ viewport: { width, height: 1000 } });
+    await isTidy(page);
+    await page.context().close();
+  }
 });
 
 await check("the single file works on its own", async () => {

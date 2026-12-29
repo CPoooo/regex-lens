@@ -4,7 +4,6 @@ description = "Tests regex-lens against engines and suites it did not come from"
 publish = false
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 
 [dependencies]

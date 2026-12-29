@@ -190,6 +190,7 @@ pub fn assemble(text: &str) -> Program {
         direction,
         field(3, "groups"),
     )
+    .expect("a small program")
 }
 
 fn read_set(text: &str) -> CharSet {
@@ -298,7 +299,7 @@ pub fn random_program(rng: &mut Rng, direction: Direction) -> Program {
         insts.push(Inst::Any { next: search_start });
     }
     let spans = vec![Span::default(); insts.len()];
-    Program::new(insts, spans, 0, search_start, direction, groups)
+    Program::new(insts, spans, 0, search_start, direction, groups).expect("a small program")
 }
 
 /// A random tree and its number of groups, counting group 0. Repetitions of

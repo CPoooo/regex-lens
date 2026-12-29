@@ -5,7 +5,7 @@
 //! contains both or neither, so the DFA needs one table column per class
 //! instead of one per character.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::charset::CharSet;
 use crate::look::Side;
@@ -37,50 +37,55 @@ pub struct Alphabet {
 
 impl Alphabet {
     /// `lines` keeps `\n` apart from everything else; `words` keeps `\w` apart.
+    /// `None` if there are more classes than a [`Class`] can number.
     pub fn new<'a>(
         sets: impl IntoIterator<Item = &'a CharSet>,
         lines: bool,
         words: bool,
-    ) -> Alphabet {
-        let mut distinct: Vec<CharSet> = Vec::new();
-        for set in sets {
-            if !distinct.contains(set) {
-                distinct.push(set.clone());
-            }
-        }
+    ) -> Option<Alphabet> {
+        let (newline, word) = (CharSet::single('\n'), unicode::word());
+        let mut distinct: HashSet<&CharSet> = sets.into_iter().collect();
         if lines {
-            distinct.push(CharSet::single('\n'));
+            distinct.insert(&newline);
         }
-        let word = unicode::word();
         if words {
-            distinct.push(word.clone());
+            distinct.insert(&word);
         }
 
         // Sweep the boundaries of every range, tracking which sets we're in.
-        let mut flips: Vec<(char, usize)> = Vec::new();
+        // Each set has a random-looking mark, and the marks of the sets we're
+        // in, combined by xor, name the class. With 128 bits, two classes that
+        // share a name by chance aren't a practical concern.
+        let mut flips: Vec<(char, u128)> = Vec::new();
         for (i, set) in distinct.iter().enumerate() {
+            let mark =
+                u128::from(scramble(2 * i as u64)) << 64 | u128::from(scramble(2 * i as u64 + 1));
             for &(lo, hi) in set.ranges() {
-                flips.push((lo, i));
+                flips.push((lo, mark));
                 if let Some(after) = crate::charset::next_char(hi) {
-                    flips.push((after, i));
+                    flips.push((after, mark));
                 }
             }
         }
         flips.sort_unstable();
-        let mut inside = vec![false; distinct.len()];
-        let mut ids: HashMap<Vec<bool>, Class> = HashMap::new();
+        let mut inside = 0u128;
+        let mut ids: HashMap<u128, Class> = HashMap::new();
         let mut runs: Vec<(char, Class)> = Vec::new();
         let mut samples = Vec::new();
         let mut at = 0;
         let mut from = '\0';
         loop {
             while at < flips.len() && flips[at].0 == from {
-                inside[flips[at].1] ^= true;
+                inside ^= flips[at].1;
                 at += 1;
             }
-            let id = *ids.entry(inside.clone()).or_insert_with(|| {
+            // Two numbers are kept for `invalid` and `edge`.
+            if ids.len() > Class::MAX as usize - 2 {
+                return None;
+            }
+            let id = *ids.entry(inside).or_insert_with(|| {
                 samples.push(from);
-                Class::try_from(samples.len() - 1).expect("fewer than 65,536 classes")
+                samples.len() as Class - 1
             });
             if runs.last().is_none_or(|r| r.1 != id) {
                 runs.push((from, id));
@@ -109,7 +114,17 @@ impl Alphabet {
         for b in 0..128u8 {
             alphabet.ascii[b as usize] = alphabet.lookup(b as char);
         }
-        alphabet
+        Some(alphabet)
+    }
+
+    /// The classes that make up `set`, one of those the alphabet was made from.
+    /// A class can be listed more than once.
+    pub fn classes_in<'a>(&'a self, set: &'a CharSet) -> impl Iterator<Item = Class> + 'a {
+        set.ranges().iter().flat_map(|&(lo, hi)| {
+            let first = self.runs.partition_point(|r| r.0 <= lo) - 1;
+            let inside = self.runs[first..].iter().take_while(move |r| r.0 <= hi);
+            inside.map(|r| r.1)
+        })
     }
 
     fn lookup(&self, c: char) -> Class {
@@ -186,6 +201,14 @@ impl Alphabet {
     }
 }
 
+/// Spreads a small number over 64 bits (the finishing step of splitmix64).
+fn scramble(n: u64) -> u64 {
+    let n = (n + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let n = (n ^ n >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    let n = (n ^ n >> 27).wrapping_mul(0x94D0_49BB_1331_11EB);
+    n ^ n >> 31
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,7 +220,7 @@ mod tests {
             CharSet::new([('g', 'z')]),
             unicode::digit(),
         ];
-        let alphabet = Alphabet::new(&sets, true, true);
+        let alphabet = Alphabet::new(&sets, true, true).unwrap();
         let word = unicode::word();
         for c in '\0'..=char::MAX {
             let class = alphabet.class(Symbol::Char(c));
@@ -221,7 +244,7 @@ mod tests {
     #[test]
     fn letters_then_digit_has_three_classes() {
         let sets = [CharSet::new([('a', 'z')]), CharSet::new([('0', '9')])];
-        let alphabet = Alphabet::new(&sets, false, false);
+        let alphabet = Alphabet::new(&sets, false, false).unwrap();
         assert_eq!(alphabet.char_classes(), 3);
         assert_eq!(alphabet.len(), 5);
     }

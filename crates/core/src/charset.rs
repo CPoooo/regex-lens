@@ -1,14 +1,16 @@
 //! Sets of characters, kept as sorted, non-touching, inclusive ranges.
 
 use std::fmt;
+use std::sync::Arc;
 
 const SURROGATE_LO: u32 = 0xD800;
 const SURROGATE_HI: u32 = 0xDFFF;
 
-/// A set of Unicode scalar values.
+/// A set of Unicode scalar values. Clones share their ranges, since `\w{1000}`
+/// puts the same 796 of them in a thousand states.
 #[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct CharSet {
-    ranges: Vec<(char, char)>,
+    ranges: Arc<[(char, char)]>,
 }
 
 /// The scalar value after `c`, stepping over the surrogate gap.
@@ -43,7 +45,7 @@ impl CharSet {
                 _ => out.push((lo, hi)),
             }
         }
-        CharSet { ranges: out }
+        CharSet { ranges: out.into() }
     }
 
     pub fn empty() -> CharSet {
@@ -90,7 +92,7 @@ impl CharSet {
     pub fn negate(&self) -> CharSet {
         let mut out = Vec::with_capacity(self.ranges.len() + 1);
         let mut from = Some('\0');
-        for &(lo, hi) in &self.ranges {
+        for &(lo, hi) in self.ranges.iter() {
             if let (Some(a), Some(b)) = (from, prev_char(lo)) {
                 if a <= b {
                     out.push((a, b));
@@ -105,7 +107,7 @@ impl CharSet {
     }
 
     pub fn union(&self, other: &CharSet) -> CharSet {
-        CharSet::new(self.ranges.iter().chain(&other.ranges).copied())
+        CharSet::new(self.ranges.iter().chain(other.ranges.iter()).copied())
     }
 
     pub fn intersect(&self, other: &CharSet) -> CharSet {
@@ -163,7 +165,7 @@ impl fmt::Display for CharSet {
             ("", &self.ranges)
         };
         write!(f, "[{caret}")?;
-        for &(lo, hi) in ranges {
+        for &(lo, hi) in ranges.iter() {
             write_char(f, lo)?;
             if lo != hi {
                 if next_char(lo) != Some(hi) {

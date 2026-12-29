@@ -11,15 +11,6 @@ const base64 = (path) => readFileSync(new URL(`web/${path}`, root)).toString("ba
 /** Text that is safe inside a script element. */
 const quoted = (text) => JSON.stringify(text).replaceAll("<", "\\u003c");
 
-/** Takes the place of web/assets.js. */
-const assets = `
-export const engineModule = () => Uint8Array.from(atob(${quoted(base64("lens.wasm"))}), (c) => c.charCodeAt(0));
-export const raceWorker = () => {
-  const code = new Blob([${quoted(read("race-worker.js"))}], { type: "text/javascript" });
-  return new Worker(URL.createObjectURL(code));
-};
-`;
-
 const IMPORT = /^import (\{[^}]*\}) from "\.\/([^"]+)";$/gm;
 const EXPORT = /^export (?:async )?(?:const|function|class) (\w+)/gm;
 const nameOf = (path) => `module_${path.replace(/\W/g, "_")}`;
@@ -27,7 +18,7 @@ const nameOf = (path) => `module_${path.replace(/\W/g, "_")}`;
 /** The module and everything it imports, in the order they have to run. */
 function bundle(path, done = new Map()) {
   if (done.has(path)) return done;
-  const code = path === "assets.js" ? assets : read(path);
+  const code = path === "assets.js" ? assets() : read(path);
   for (const [, , from] of code.matchAll(IMPORT)) bundle(from, done);
   const names = [...code.matchAll(EXPORT)].map(([, name]) => name);
   const body = code
@@ -37,6 +28,16 @@ function bundle(path, done = new Map()) {
   done.set(path, `const ${nameOf(path)} = (() => {\n${body}\nreturn { ${names.join(", ")} };\n})();`);
   return done;
 }
+
+/** Takes the place of web/assets.js. */
+const assets = () => `
+export const engineModule = () => Uint8Array.from(atob(${quoted(base64("lens.wasm"))}), (c) => c.charCodeAt(0));
+export const engineBytes = async () => engineModule();
+export const raceWorker = () => {
+  const code = new Blob([${quoted([...bundle("race-worker.js").values()].join("\n"))}], { type: "text/javascript" });
+  return new Worker(URL.createObjectURL(code));
+};
+`;
 
 const css = read("page.css").replace(/url\((fonts\/[^)]+)\)/g, (_, path) => `url(data:font/woff2;base64,${base64(path)})`);
 const script = [...bundle("main.js").values()].join("\n").replaceAll("</script", "<\\/script");

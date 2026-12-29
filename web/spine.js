@@ -6,6 +6,8 @@ import { clip, el, svg, words } from "./svg.js";
 import { laneName, laneWords } from "./words.js";
 
 const TRACKS = 4;
+/** More arcs than this can't be told apart, so they aren't planned. */
+const MOST_ARCS = 200;
 
 /** Gives each arc a track so that no two on the same track overlap. */
 export function planArcs(links) {
@@ -14,7 +16,8 @@ export function planArcs(links) {
     .map(({ from, to }) => ({ from, to, low: Math.min(from, to), high: Math.max(from, to) }))
     .sort((a, b) => a.high - a.low - (b.high - b.low));
   const tracks = [];
-  for (const arc of arcs) {
+  const crowded = arcs.length > MOST_ARCS;
+  for (const arc of crowded ? [] : arcs) {
     const free = tracks.findIndex((used) => used.every((other) => arc.high < other.low || arc.low > other.high));
     arc.track = free < 0 ? tracks.length : free;
     (tracks[arc.track] ??= []).push(arc);
@@ -23,7 +26,7 @@ export function planArcs(links) {
     arcs,
     loops: links.filter(({ from, to }) => to === from).map(({ from }) => from),
     straight: links.filter(({ from, to }) => to === from + 1).map(({ from }) => from),
-    dense: tracks.length > TRACKS,
+    dense: crowded || tracks.length > TRACKS,
   };
 }
 

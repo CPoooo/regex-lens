@@ -67,12 +67,13 @@ visited in.
 ## Rules that hold everywhere
 
 - No recursion on the length of the text or on unchecked pattern depth.
-- No `unsafe`.
+- No `unsafe`, except to pass strings in and out of the WebAssembly module.
 - Text is bytes. A byte that isn't valid UTF-8 matches no character set.
 - Preference follows Perl: the leftmost match, then the first alternative that
   works. This is what the regex crate does too.
-- One search takes time proportional to text length times program size. Finding
-  *every* match can take that once per match.
+- One search takes time proportional to text length times program size, and finding
+  the groups up to that times the number of groups. Finding *every* match can take
+  that once per match.
 
 ## Followed
 

@@ -5,11 +5,14 @@ use std::cell::RefCell;
 use crate::ast::Ast;
 use crate::compile::{self, compile};
 use crate::dfa::{self, DfaCache};
-use crate::error::Error;
+use crate::error::{Error, ErrorKind};
 use crate::input::{decode, Direction, Input};
 use crate::parser::{parse, Flags};
 use crate::pike::{self, PikeCache};
 use crate::program::{Program, Slots};
+
+/// The most slots, over all threads, that a search for groups may need: 64 MB.
+const MOST_THREAD_SLOTS: usize = 1 << 22;
 
 /// How to compile a pattern.
 #[derive(Clone, Copy, Debug)]
@@ -95,6 +98,12 @@ impl Regex {
         let build = |dir| compile(&parsed.ast, groups, dir, options.state_limit);
         let forward = build(Direction::Forward)?;
         let reverse = build(Direction::Reverse)?;
+        // There is at most one thread for each of these, and it carries every slot.
+        let waiting = forward.insts().iter().filter(|i| i.is_stop()).count();
+        if waiting.saturating_mul(forward.slots()) > MOST_THREAD_SLOTS {
+            let message = "too big: too many groups for a pattern this long";
+            return Err(Error::new(ErrorKind::TooBig, message, parsed.ast.span));
+        }
         Ok(Regex {
             pattern: pattern.to_string(),
             options,

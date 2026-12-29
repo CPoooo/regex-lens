@@ -34,7 +34,7 @@ h1 { padding-top: 14px; margin-right: 6px; }
 .field input { position: relative; height: 46px; background: transparent; color: transparent; caret-color: var(--ink); }
 .field input::selection { background: #1748bd55; }
 .field ::placeholder { color: var(--note); opacity: 1; }
-.field textarea { resize: none; padding: 11px 12px; line-height: 24px; background: transparent; color: var(--ink); overflow: auto hidden; scrollbar-width: none; }
+.field textarea { resize: none; padding: 11px 12px; line-height: 24px; background: transparent; color: var(--ink); overflow: auto; scrollbar-width: none; }
 .marks { position: absolute; inset: 0; height: 46px; overflow: hidden; color: var(--ink); }
 .marks mark { padding: 5px 0; color: inherit; background: var(--sky); box-shadow: inset 0 -3px var(--blue); }
 .marks mark.red { background: var(--pink); box-shadow: inset 0 -3px var(--red); }
@@ -57,7 +57,7 @@ h1 { padding-top: 14px; margin-right: 6px; }
 .intro, .now { display: grid; grid-template-columns: 310px 1fr; padding: 0 var(--edge); }
 .intro { padding-top: 10px; }
 .what, #lesson { color: var(--note); }
-#examples { display: flex; gap: 6px; }
+#examples { display: flex; flex-wrap: wrap; gap: 6px; }
 #examples button { height: 34px; padding: 0 14px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); flex: none; }
 #examples button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 #lesson { padding-top: 6px; min-height: 26px; }
@@ -66,6 +66,7 @@ h1 { padding-top: 14px; margin-right: 6px; }
 #captures { display: none; }
 #next-match { height: 30px; padding: 0 10px; margin-left: 8px; background: var(--yellow); }
 .which { min-height: 30px; }
+.key { margin-top: -6px; padding: 0 var(--edge) 0 calc(var(--edge) + 310px); color: var(--note); }
 
 /* The strip chart */
 .chart { display: grid; position: relative; margin: 0 var(--edge); width: fit-content; max-width: calc(100% - 2 * var(--edge)); max-height: max(420px, calc(100vh - 230px)); overflow: auto; overscroll-behavior: auto; scrollbar-color: var(--note) var(--paper); grid-template: "corner text" auto "lanes body" auto "caption numbers" auto / auto auto; }
@@ -109,7 +110,7 @@ footer { padding: 24px var(--edge); color: var(--note); }
   #pattern-entry { flex: 1 1 50%; }
   #text-entry { flex: 1 1 60%; }
   .intro, .now { grid-template-columns: 210px 1fr; }
-  .legend, #cut { padding-left: var(--edge); }
+  .legend, #cut, .key { padding-left: var(--edge); }
   .low { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -129,7 +130,8 @@ footer { padding: 24px var(--edge); color: var(--note); }
   #play { flex: 2; }
   .intro, .now { display: block; padding: 0; }
   .what { display: none; }
-  #examples { overflow-x: auto; padding: 8px 10px; scrollbar-width: none; }
+  .key { margin-top: 4px; }
+  #examples { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px; scrollbar-width: none; }
   #examples button { height: 44px; }
   #lesson { padding: 0 10px; }
   /* What is happening stays in sight, just above the buttons. */

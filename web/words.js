@@ -89,7 +89,7 @@ function reading({ symbol, threads, matched }) {
     return `A match ends before ${letter}, but ${takers === 1 ? "a better place" : "better places"} can still go on.`;
   }
   if (threads.length === 1) return `Reading ${letter}: the 1 place being read ${takers ? "accepts" : "refuses"} it.`;
-  return `Reading ${letter}: ${takers || "none"} of ${places(threads.length)} accept${takers === 1 ? "s" : ""} it.`;
+  return `Reading ${letter}: ${takers || "none"} of ${places(threads.length)} in the pattern accept${takers === 1 ? "s" : ""} it.`;
 }
 
 function boxWords({ move }) {
