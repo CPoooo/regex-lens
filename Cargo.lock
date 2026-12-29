@@ -82,6 +82,7 @@ dependencies = [
 name = "regex-lens-cli"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "regex-lens",
 ]
 
