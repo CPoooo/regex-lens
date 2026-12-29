@@ -99,7 +99,7 @@ instructions. This engine looks at every byte.
 | --- | --- | ---: | ---: | ---: |
 | a word | `timeout` | 450 | 13,153 | 805 |
 | a word that isn't there | `zeppelin` | 1,119 | 26,512 | 3,030 |
-| any of four words        t | `imeout\|refused\|denied\|expired` | 339 | 3,567 | 106 |
+| any of four words | `timeout\|refused\|denied\|expired` | 339 | 3,567 | 106 |
 | a word in any case | `(?i)warning` | 709 | 5,048 | 169 |
 | words ending in ing | `\b\w+ing\b` | 265 | 51 | 39 |
 | every word | `\w+` | 90 | 157 | 30 |
