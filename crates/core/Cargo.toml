@@ -3,6 +3,7 @@ name = "regex-lens"
 description = "A regular expression engine built from NFAs and a lazy DFA that can show each step it takes"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 

@@ -1,6 +1,6 @@
 // Drives the page in a real browser at both sizes. Run: node web/tests/page.mjs
 //
-// CHROME      the browser (default /tmp/chromium)
+// CHROME      the browser (default: the one Playwright installed)
 // PLAYWRIGHT  where to import playwright-core from, if it isn't installed here
 
 import assert from "node:assert/strict";
@@ -33,7 +33,7 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const address = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/tmp/chromium", args: ["--no-sandbox"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--no-sandbox"] });
 
 let checks = 0;
 const problems = [];

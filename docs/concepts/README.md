@@ -1,6 +1,6 @@
 # Concept sheets for the page
 
-Three drawings of the same moment: `(\w+)@(\w+)\.com` on `mail ada@lovelace.com now`,
+The page follows the second of these three drawings. All show the same moment: `(\w+)@(\w+)\.com` on `mail ada@lovelace.com now`,
 sixteen characters read, `e` next. Five threads are alive. Nine table moves have been
 worked out, seven were already there, and so is the next one.
 
@@ -41,10 +41,10 @@ DFA is a list of grips, and the race is against one finger that keeps going back
 
 ## What is real
 
-`run.js` holds the run, worked out by a small throwaway simulator and laid out like
-`PikeTrace` and `DfaTrace`. The browser times were measured once in headless Chromium.
-"Under 0.1 ms" for regex-lens is **not measured**: the engine did not exist yet. Replace
-it before any of this is published.
+`run.js` holds the run, worked out by a small simulator before the engine existed and
+laid out like `PikeTrace` and `DfaTrace`. The browser times were measured once in
+headless Chromium. "Under 0.1 ms" for regex-lens was a guess on a drawing. The page
+measures it.
 
 ## Fonts
 

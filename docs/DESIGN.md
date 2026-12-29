@@ -59,8 +59,10 @@ reaches: forward for the leftmost, most preferred end, in reverse for the
 furthest start. `pike::search` says where every group went. The DFA may give up;
 the simulation never does.
 
-**Traces** are recorded by the same code that searches. The page draws them and
-works nothing out for itself.
+**Traces** are recorded by the same code that searches. The page and `lens explain`
+draw them and never decide for themselves what matches. A trace doesn't say which
+thread a new one split from, so `web/run.js` reads that off the order states were
+visited in.
 
 ## Rules that hold everywhere
 
