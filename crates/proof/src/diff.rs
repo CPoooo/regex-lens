@@ -68,7 +68,8 @@ pub struct Counts {
     pub pairs: usize,
     /// Of those, pairs with a match.
     pub matched: usize,
-    /// Pairs left out, for the reason in [`syntax::may_split_characters`].
+    /// Pairs left out, for the reasons in [`syntax::may_split_characters`] and
+    /// [`syntax::may_misread_boundary`].
     pub left_out: usize,
 }
 
@@ -215,7 +216,9 @@ fn try_pattern(
 
 fn set_aside(hir: Option<&regex_syntax::hir::Hir>, text: &[u8]) -> bool {
     std::str::from_utf8(text).is_err()
-        && hir.is_some_and(|hir| syntax::may_split_characters(hir, text))
+        && hir.is_some_and(|hir| {
+            syntax::may_split_characters(hir, text) || syntax::may_misread_boundary(hir, text)
+        })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -248,10 +251,19 @@ fn ask(engine: &dyn Engine, text: &[u8]) -> Result<Answers, Failure> {
     guard(|| Answers {
         is_match: engine.is_match(text),
         find_all: engine.find_all(text),
-        captures_all: engine.captures_all(text),
-        from_middle: engine.captures_in(text, middle(false)),
-        at_middle: engine.captures_in(text, middle(true)),
+        captures_all: engine.captures_all(text).into_iter().map(trim).collect(),
+        from_middle: engine.captures_in(text, middle(false)).map(trim),
+        at_middle: engine.captures_in(text, middle(true)).map(trim),
     })
+}
+
+/// Drops the groups at the end that took no part. The regex crate forgets ones
+/// that never could, such as `(a){0}`, so its lists can be shorter.
+fn trim(mut slots: Slots) -> Slots {
+    while slots.last() == Some(&None) {
+        slots.pop();
+    }
+    slots
 }
 
 /// The first place between characters at or after half way.

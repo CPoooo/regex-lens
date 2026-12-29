@@ -15,3 +15,12 @@ codegen-units = 1
 
 [profile.test]
 opt-level = 2
+
+# For the page, where every byte is downloaded.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+debug = 0
+strip = true
+panic = "abort"
+lto = "fat"

@@ -10,7 +10,6 @@ use proof::suite;
 use regex_lens::Flags;
 
 #[test]
-#[ignore = "until the engine is joined"]
 fn passes_the_regex_crates_suite() {
     let report = suite::run(&Lens);
     println!("{report}");
@@ -19,7 +18,6 @@ fn passes_the_regex_crates_suite() {
 }
 
 #[test]
-#[ignore = "until the engine is joined"]
 fn agrees_with_the_regex_crate() {
     for seed in [1, 2, 3] {
         let plan = Plan {
@@ -49,7 +47,6 @@ fn time(pattern: &str, text: &str) -> f64 {
 }
 
 #[test]
-#[ignore = "until the engine is joined"]
 fn twice_the_text_takes_about_twice_the_time() {
     for trap in &TRAPS {
         let pattern = (trap.pattern)(20);
