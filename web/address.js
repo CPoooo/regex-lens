@@ -5,6 +5,7 @@ export function readAddress() {
   return {
     pattern: saved.get("p").slice(0, 2000),
     text: (saved.get("t") ?? "").slice(0, 2000),
+    view: saved.get("v") === "watch" ? "watch" : "explain",
     flags: [..."imsU"].filter((flag) => saved.get("f")?.includes(flag)).join(""),
   };
 }
@@ -12,11 +13,12 @@ export function readAddress() {
 let waiting;
 
 /** Saves them there, once typing pauses: browsers limit how often this may happen. */
-export function saveAddress({ pattern, text, flags }) {
+export function saveAddress({ pattern, text, flags, view }) {
   clearTimeout(waiting);
   waiting = setTimeout(() => {
     const saved = new URLSearchParams({ p: pattern, t: text });
     if (flags) saved.set("f", flags);
+    if (view === "watch") saved.set("v", view);
     try {
       history.replaceState(null, "", `#${saved}`);
     } catch {

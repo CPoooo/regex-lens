@@ -10,6 +10,9 @@ import { createServer } from "node:http";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "../engine.js";
+import { explainPattern, inTypeScript } from "../explain.js";
+import { LESSONS } from "../lessons.js";
+import { between } from "../words.js";
 import { CASES } from "./cases.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright-core");
@@ -47,8 +50,62 @@ async function check(name, body) {
   }
 }
 
+/** What a pattern finds, and what its groups hold, as text. */
+function finds(pattern, text) {
+  const explained = engine.explain(pattern, "", text);
+  assert.ok(!explained.error, pattern);
+  return explained.matches.map((slots) => {
+    const parts = [];
+    for (let i = 0; i < slots.length; i += 2) parts.push(between(explained, slots[i], slots[i + 1]));
+    return parts;
+  });
+}
+
+for (const lesson of LESSONS) {
+  await check(`lesson "${lesson.title}" is true`, () => {
+    const { pattern, text, count, missing, group, options, goal, solution } = lesson;
+    const found = finds(pattern, text);
+    const whole = found.map(([first]) => first);
+    if (count !== undefined) assert.ok(found.length === count && options.includes(String(count)));
+    if (missing) assert.deepEqual(options.filter((option) => !whole.includes(option)), [missing]);
+    if (group) assert.ok(found[0][group[0]] === group[1] && options.includes(group[1]));
+    if (!goal) return;
+    const practice = lesson.practice ?? text;
+    assert.deepEqual(finds(solution, practice).map(([first]) => first), goal);
+    assert.notDeepEqual(finds(lesson.start ?? pattern, practice).map(([first]) => first), goal, "nothing left to do");
+  });
+}
+
+const SAID = [
+  ["(\\w+)@(\\w+)\\.com", "one or more of: a letter, digit or _ [group 1] / “@” / one or more of: a letter, digit or _ [group 2] / “.com”"],
+  ["3\\.5?", "“3.” / maybe: “5”"],
+  ["\\.", "a real dot"],
+  ["colou*r", "“colo” / any number of, even none: “u” / “r”"],
+  ["[^,\\n]+?x{2}y{2,}z{1,3}", "one or more of, as few as it can: any one character except “,” or a line end / exactly 2 of: “x” / 2 or more of: “y” / 1 to 3 of: “z”"],
+  ["[a-z0-9._-]", "one of these: a to z, 0 to 9, “.”, “_” or “-”"],
+  ["[\\w-]\\s", "one of these: a letter, digit or _ or “-” / a space, tab or line end"],
+  ["[a&&b]", "one character from the set [a&&b]"],
+  ["cat|dog", "“cat” or “dog”"],
+  ["cat|dog|", "any one of these, trying the first one first: /  “cat” /  “dog” /  nothing at all"],
+  ["(a+)+$", "one or more of: all of this, in order: /  one or more of: “a” [group 1] / this spot must be the end of the text"],
+  ["(?m)^a|b.", "any one of these, trying the first one first: /  all of this, in order: /   this spot must be the start of a line /   “a” /  all of this, in order: /   “b” /   any one character except a line end"],
+  ["(?<year>\\d{4})", "exactly 4 of: a digit [year]"],
+  ["(?i)été", "“été”, capitals or not"],
+];
+for (const [pattern, wanted] of SAID) {
+  await check(`/${pattern}/ in words`, () => {
+    const rows = explainPattern(engine.explain(pattern, "", ""));
+    const said = rows.map(({ text, depth, keeps }) => " ".repeat(depth) + text + (keeps ? ` [${keeps}]` : "")).join(" / ");
+    assert.equal(said, wanted);
+  });
+}
+await check("TypeScript only where it means the same", () => {
+  assert.equal(inTypeScript("a/b\\/", "i"), "text.matchAll(/a\\/b\\//gi)");
+  for (const [pattern, flags] of [["a", "U"], ["\\Aa", ""], ["(?i)a", "x"], ["[a&&b]", ""]]) assert.equal(inTypeScript(pattern, flags), null, pattern);
+});
+
 /** Opens a page that remembers everything it complained about. */
-async function open(size, url = address, script = () => {}) {
+async function open(size, url = address, script = () => {}, tab = "watch") {
   const context = await browser.newContext(size);
   await context.addInitScript(script);
   const page = await context.newPage();
@@ -57,6 +114,7 @@ async function open(size, url = address, script = () => {}) {
   page.on("pageerror", (error) => page.complaints.push(error.stack));
   await page.goto(url);
   await page.waitForSelector("body.ready");
+  if (tab !== "learn") await page.click(`[data-view="${tab}"]`);
   return page;
 }
 
@@ -118,6 +176,21 @@ async function checkCase(page, [pattern, text, flags = "", mistake]) {
   const steps = await walk(page);
   assert.ok(steps >= 1);
   assert.equal(await page.locator("svg script, svg img, #chart img, #explanation *").count(), 0, "typed text became markup");
+  await isTidy(page);
+}
+
+/** The Explain tab says something about every piece, and marks every match. */
+async function checkWords(page, [pattern, text, flags = "", mistake]) {
+  await type(page, pattern, text, flags);
+  if (mistake) return isTidy(page);
+  const { matches } = engine.search(pattern, flags, text);
+  const rows = await page.locator("#says li").allInnerTexts();
+  assert.ok(rows.length);
+  const all = [...rows, await page.innerText("#found")].join("\n");
+  assert.doesNotMatch(all, /undefined|null|NaN|\[object/);
+  assert.equal(await page.textContent("#found-text"), text);
+  assert.equal(await page.locator("#found-text mark").count(), matches.filter(([start, end]) => end > start).length);
+  assert.equal(await page.locator("#says img, #found-text img, #found img").count(), 0, "typed text became markup");
   await isTidy(page);
 }
 
@@ -184,13 +257,49 @@ for (const size of SIZES) {
     await again.context().close();
   });
 
+  await on("lessons can be guessed, tried and turned", async () => {
+    const page = await open(size, address, undefined, "learn");
+    for (const [i, lesson] of LESSONS.entries()) {
+      assert.equal(await page.textContent("#learn-title"), lesson.title);
+      assert.ok(await page.isHidden("#learn-answer"));
+      await page.locator("#learn-options button").first().click();
+      assert.equal(await page.locator("#learn-options .right").count(), 1);
+      assert.ok(await page.locator("#learn-text mark").count());
+      if (lesson.goal) {
+        await page.fill("#learn-try", "(");
+        assert.match(await page.textContent("#learn-said"), /Not finished yet/);
+        await page.fill("#learn-try", lesson.solution);
+        assert.equal(await page.textContent("#learn-said"), "That’s it.");
+      }
+      await isTidy(page);
+      if (i < LESSONS.length - 1) await page.click("#learn-next");
+    }
+    await page.reload();
+    assert.equal(await page.textContent("#learn-title"), LESSONS.at(-1).title, "it forgot the lesson");
+    await page.locator("#learn-options button").first().click();
+    await page.click("#learn-watch");
+    assert.equal(await page.inputValue("#pattern"), LESSONS.at(-1).pattern);
+    assert.ok(await page.isVisible("#chart"));
+    await page.context().close();
+  });
+
+  await page.click('[data-view="explain"]');
+  for (const [i, one] of CASES.entries()) {
+    await on(`case ${i + 1} in words`, () => checkWords(page, one));
+  }
+  await page.click('[data-view="watch"]');
+
   if (size.name === "phone") {
     await on("has room for thumbs", async () => {
-      const small = await page.evaluate(() =>
+      const small = [];
+      for (const tab of ["learn", "explain", "watch"]) {
+        await page.click(`[data-view="${tab}"]`);
+        small.push(...await page.evaluate(() =>
         [...document.querySelectorAll("button, input, textarea")]
           .filter((node) => node.offsetParent && node.getBoundingClientRect().height < 44)
           .map((node) => node.outerHTML),
-      );
+        ));
+      }
       assert.deepEqual(small, []);
       const tiny = await page.evaluate(() =>
         [...document.querySelectorAll("input, textarea")].filter((node) => parseFloat(getComputedStyle(node).fontSize) < 16).length,
@@ -252,7 +361,7 @@ await check("the race stops this engine too, and the page stays usable", async (
   await page.click("#race button");
   await page.waitForTimeout(500);
   const started = Date.now();
-  await page.click("#back");
+  await page.click("#on");
   assert.ok(Date.now() - started < 500);
   await page.waitForFunction(() => /your own device/.test(document.getElementById("race-result").textContent), null, { timeout: 60_000 });
   console.log(await page.innerText("#race-result"));
@@ -300,6 +409,8 @@ await check("the single file works in a sandbox that allows only scripts", async
   await page.evaluate((html) => (document.querySelector("iframe").srcdoc = html), html);
   const frame = page.frameLocator("iframe");
   await frame.locator("body.ready").waitFor();
+  await frame.locator("#learn-options button").first().click();
+  await frame.locator('[data-view="watch"]').click();
   await frame.locator("#examples button").first().click();
   await frame.locator("#on").click();
   await page.waitForTimeout(400);

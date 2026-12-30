@@ -7,7 +7,10 @@ import { Chart } from "./chart.js";
 import { RED } from "./colours.js";
 import { load } from "./engine.js";
 import { EXAMPLES } from "./examples.js";
+import { explainPattern, inTypeScript } from "./explain.js";
 import { markPattern } from "./field.js";
+import { describeMatches, paint, rich } from "./found.js";
+import { setUpLearn } from "./learn.js";
 import { setUpRace } from "./race.js";
 import { heldGroups, readRun } from "./run.js";
 import { mark } from "./threads.js";
@@ -25,6 +28,8 @@ const flagButtons = [...document.querySelectorAll("[data-flag]")];
 const phone = matchMedia("(max-width: 700px)");
 
 let engine;
+/** "learn", "explain" or "watch". */
+let view = "learn";
 let run = null;
 let step = 0;
 /** Every match in the text as [start, end], and which one is on the chart. */
@@ -62,11 +67,17 @@ function search({ which = 0, at = Infinity } = {}) {
   stale = Boolean(error);
   document.body.classList.toggle("stale", stale);
   $("play").disabled = stale;
+  document.querySelector(".explain").toggleAttribute("inert", stale);
   if (error) {
     $("back").disabled = $("on").disabled = true;
-    if (!run) $("explanation").textContent = "The chart appears once the pattern is mended.";
+    if (!run) $("explanation").textContent = "The drawing appears once the pattern is mended.";
     $("error").textContent = `${capital(error.message)}.`;
     markPattern($("marks"), $("pattern"), [{ start: error.start, end: error.end, kind: "wrong" }]);
+    return;
+  }
+  saveAddress({ pattern, text, flags, view });
+  if (view === "explain") {
+    drawExplained(explained, { pattern, flags });
     return;
   }
   run = readRun(explained);
@@ -76,7 +87,46 @@ function search({ which = 0, at = Infinity } = {}) {
   chart.show(run, step, matches.slice(0, shown));
   drawFrame();
   drawStep();
-  saveAddress({ pattern, text, flags });
+}
+
+/** The Explain tab: the pattern in words, and what it found. */
+function drawExplained(explained, { pattern, flags }) {
+  markPattern($("marks"), $("pattern"), []);
+  $("says").replaceChildren(
+    ...explainPattern(explained).map(({ source, text, depth, keeps }) => {
+      const [row, code, words] = ["li", "code", "span"].map((name) => document.createElement(name));
+      row.style.setProperty("--depth", Math.min(depth, 4));
+      code.textContent = source.replaceAll("\n", "↵") || "(empty)";
+      words.textContent = capital(text);
+      if (keeps) {
+        const kept = document.createElement("b");
+        kept.textContent = `Kept as ${keeps}.`;
+        words.append(" ", kept);
+      }
+      row.append(code, words);
+      return row;
+    }),
+  );
+  const inside = /\(\?[a-zA-Z]*-?[a-zA-Z]+[:)]/.test(pattern) ? "Letters like `(?i)` press the buttons below from inside the pattern." : "";
+  rich($("flag-notes"), inside);
+
+  const count = explained.matches.length;
+  const total = count >= 1000 ? "1000 or more" : count;
+  $("found-count").textContent = count ? `${total} ${count === 1 ? "match" : "matches"}, marked in yellow.` : "Nothing in this text fits.";
+  paint($("found-text"), explained);
+  const most = 8;
+  const lines = describeMatches(explained, most).map(({ text, groups }) => [text, ...groups].join(", "));
+  if (count > most) lines.push(`and ${count - most} more`);
+  $("found").replaceChildren(
+    ...lines.map((line) => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      return item;
+    }),
+  );
+  const code = inTypeScript(pattern, flags);
+  $("typescript").hidden = !code;
+  $("typescript-code").textContent = code ?? "";
 }
 
 /** Explains the search that finds match number `which`. */
@@ -103,7 +153,7 @@ function drawFrame() {
   $("next-match").hidden = matches.length < 2;
   document.body.classList.toggle("many", matches.length > 1);
   $("cut").hidden = !run.truncated;
-  $("cut").textContent = `The chart stops after ${run.steps.length} letters. All matches were still found, the fast way.`;
+  $("cut").textContent = `The drawing stops after ${run.steps.length} letters. All matches were still found, the fast way.`;
 }
 
 function drawStep() {
@@ -150,18 +200,18 @@ function drawLegend() {
   };
   const dropped = past.some(({ threads }) => threads.some(({ fate }) => fate === "dropped"));
   $("legend").replaceChildren(
-    entry("built", `move worked out: ${built}`),
-    entry("table", `already in the table: ${made.length - built}`),
-    entry("refused", "refused"),
+    entry("built", `new move, written down: ${built}`),
+    entry("table", `move looked up: ${made.length - built}`),
+    entry("refused", "didn’t fit"),
     ...(run.hasChecks ? [entry("check", "check passed")] : []),
     ...(dropped ? [entry("dropped", "dropped for a better match")] : []),
     entry("match", "a match ends"),
-    entry("first", "wins if several match"),
+    entry("first", "the favourite: wins a tie"),
   );
 }
 
 function goTo(next) {
-  if (stale) return;
+  if (stale || view !== "watch") return;
   const clamped = Math.max(0, Math.min(run.steps.length - 1, next));
   if (clamped === step) return;
   step = clamped;
@@ -169,8 +219,14 @@ function goTo(next) {
   drawStep();
 }
 
+/** On a phone the key fills the screen, so moving on folds it away. */
+function foldKey() {
+  if (phone.matches) $("how").open = false;
+}
+
 function play() {
   if (stale) return;
+  foldKey();
   if (step === run.steps.length - 1) goTo(0);
   // Read out only where it stops, not every letter on the way.
   $("explanation").setAttribute("aria-live", "off");
@@ -194,10 +250,33 @@ function showPlaying(on) {
   $("play-shape").setAttribute("d", on ? PAUSE : PLAY);
 }
 
+/** The key to the chart, in words. */
+function setUpHow() {
+  const say = (kind, text) => {
+    const item = document.createElement("li");
+    const words = document.createElement("span");
+    const picture = document.createElement("i");
+    if (kind) picture.append(mark(kind));
+    item.append(picture, rich(words, text));
+    return item;
+  };
+  const [down, across] = phone.matches ? ["down the left, one letter a row", "Across the top"] : ["along the top, one letter a column", "Down the left"];
+  $("how-list").replaceChildren(
+    say("", `Your text runs ${down}.`),
+    say("", `${across} is the pattern, one circle for each piece.`),
+    say("first", "A number is a finger on a piece: “this could come next”. Finger 1 is the one it likes best."),
+    say("table", "The letter fits the piece, so the finger moves on and leaves a line."),
+    say("refused", "It doesn’t fit, so that finger lifts off."),
+    say("match", "A finger got to the end: a match."),
+    say("", "`any` is a spare finger, ready to start again at the next letter. Dotted lines haven’t happened yet."),
+  );
+}
+
 const toggle = () => (playing ? pause() : play());
 
 function stepBy(count) {
   pause();
+  foldKey();
   goTo(step + count);
 }
 
@@ -208,7 +287,7 @@ function fitText() {
 }
 
 function onKey(event) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (view !== "watch" || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.matches("input, textarea")) return;
   const act = {
     ArrowLeft: () => stepBy(-1),
@@ -232,11 +311,34 @@ function setUpExamples() {
   }
 }
 
+/** Turns to another tab. The pattern and text come along. */
+function show(next, at) {
+  pause();
+  view = next;
+  document.body.dataset.view = view;
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.toggleAttribute("aria-current", button.dataset.view === view);
+  }
+  scrollTo(0, 0);
+  if (view !== "learn") search({ at });
+}
+
+/** Leaves the lessons, perhaps with the pattern of one. */
+function leaveLessons(next, lesson) {
+  if (lesson) {
+    fillIn(lesson);
+    chooseExample(null);
+    $("lesson").textContent = "The pattern from the lesson. Press the right arrow to go on one letter.";
+  }
+  show(next, 0);
+  if (next === "explain") $("pattern").select();
+}
+
 function openExample(example, button) {
   fillIn(example);
   chooseExample(button);
   $("lesson").textContent = example.lesson;
-  search({ at: example.step });
+  if (view !== "learn") search({ at: example.step });
 }
 
 function chooseExample(chosen) {
@@ -263,12 +365,21 @@ function listen() {
       if (on) $("lesson").textContent = `${button.dataset.flag}: ${button.title}.`;
     });
   }
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.addEventListener("click", () => {
+      const example = EXAMPLES[[...$("examples").children].findIndex((one) => one.getAttribute("aria-pressed") === "true")];
+      show(button.dataset.view, example?.step);
+    });
+  }
   $("back").addEventListener("click", () => stepBy(-1));
   $("on").addEventListener("click", () => stepBy(1));
   $("play").addEventListener("click", toggle);
   $("next-match").addEventListener("click", () => search({ which: (shown + 1) % matches.length }));
   document.addEventListener("keydown", onKey);
-  phone.addEventListener("change", () => stale || drawStep());
+  phone.addEventListener("change", () => {
+    setUpHow();
+    if (view === "watch" && !stale) drawStep();
+  });
   addEventListener("hashchange", openAddress);
 }
 
@@ -277,7 +388,9 @@ function openAddress() {
   const saved = readAddress();
   if (!saved) return false;
   fillIn(saved);
+  view = saved.view;
   edited();
+  show(view);
   return true;
 }
 
@@ -286,11 +399,14 @@ async function start() {
   try {
     engine = await load(engineModule());
   } catch {
-    $("explanation").textContent = "The engine didn’t load. This page needs WebAssembly.";
+    $("learn-say").textContent = "The engine didn’t load. This page needs WebAssembly.";
     return;
   }
   listen();
-  if (!openAddress()) openExample(EXAMPLES[0], $("examples").firstChild);
+  setUpHow();
+  setUpLearn(engine, leaveLessons);
+  openExample(EXAMPLES[0], $("examples").firstChild);
+  if (!openAddress()) show("learn");
   setUpRace({ form: $("race"), plot: $("race-plot"), result: $("race-result") });
   document.body.classList.add("ready");
 }

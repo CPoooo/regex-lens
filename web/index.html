@@ -3,12 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>regex-lens</title>
-<meta name="description" content="A regular expression engine, drawn while it runs.">
+<meta name="description" content="Learn regex from zero, read any pattern in plain words, and watch an engine run it.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="page.css">
 
 <header>
   <h1>regex-lens</h1>
+  <nav aria-label="Pages">
+    <button type="button" data-view="learn">Learn</button>
+    <button type="button" data-view="explain">Explain</button>
+    <button type="button" data-view="watch">Watch it run</button>
+  </nav>
   <div class="entry" id="pattern-entry">
     <label for="pattern">Pattern</label>
     <div class="field">
@@ -38,49 +43,121 @@
   </div>
 </header>
 
-<main>
+<main id="learn">
+  <section class="lesson" aria-labelledby="learn-title">
+    <p id="learn-count"></p>
+    <h2 id="learn-title"></h2>
+    <p id="learn-say"></p>
+    <div class="sample">
+      <p><span>Pattern</span> <code id="learn-pattern"></code></p>
+      <p><span>Text</span> <code id="learn-text" class="painted"></code></p>
+    </div>
+    <p id="learn-ask"></p>
+    <div id="learn-options" role="group" aria-label="Your guess"></div>
+    <div id="learn-answer" aria-live="polite" hidden>
+      <p id="learn-why"></p>
+      <button type="button" id="learn-watch" hidden>Watch it run on this one</button>
+    </div>
+    <div id="learn-turn" hidden>
+      <h3>Your turn</h3>
+      <p id="learn-task"></p>
+      <label><span>Pattern</span> <input id="learn-try" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200"></label>
+      <p class="sample"><code id="learn-practice" class="painted"></code></p>
+      <p><span id="learn-said" aria-live="polite"></span> <button type="button" id="learn-show">Show me</button></p>
+    </div>
+    <div class="turn-page">
+      <button type="button" id="learn-back">Back</button>
+      <button type="button" id="learn-next">Next</button>
+    </div>
+  </section>
+  <section class="all" aria-labelledby="all-title">
+    <h2 id="all-title">Every sign on one page</h2>
+    <ol id="learn-list"></ol>
+  </section>
+</main>
+
+<main id="lens">
   <div class="intro">
-    <p class="what">A regular expression engine,<br>drawn while it runs.</p>
+    <p class="what for-watch">A regular expression engine,<br>drawn while it runs.</p>
+    <p class="what for-explain">Type any pattern up top<br>and read it in plain words.</p>
     <div class="examples">
       <div id="examples" role="group" aria-label="Examples"></div>
-      <p id="lesson"></p>
+      <p id="lesson" class="for-watch"></p>
     </div>
   </div>
 
-  <div class="now">
-    <p class="which"><span id="which"></span> <button type="button" id="next-match" hidden>Next match</button></p>
-    <div>
-      <p id="explanation" aria-live="polite"></p>
-      <p id="captures"></p>
-    </div>
+  <div class="for-explain explain">
+    <section aria-labelledby="says-title">
+      <h2 id="says-title">What the pattern says</h2>
+      <p>Read it from top to bottom. The text has to fit every line, in this order.</p>
+      <ol id="says"></ol>
+      <p id="flag-notes"></p>
+    </section>
+    <section aria-labelledby="found-title">
+      <h2 id="found-title">What it found</h2>
+      <p id="found-count"></p>
+      <p class="sample"><code id="found-text" class="painted"></code></p>
+      <ul id="found"></ul>
+      <div id="typescript" hidden>
+        <h3>In TypeScript</h3>
+        <pre><code id="typescript-code"></code></pre>
+        <p>There, \w, \d and \b know only a to z, A to Z, 0 to 9 and _.</p>
+      </div>
+    </section>
+    <section aria-labelledby="flags-title">
+      <h2 id="flags-title">The buttons i, m, s and U</h2>
+      <p>They change how the whole pattern is read.</p>
+      <dl>
+        <div><dt>i</dt><dd>Ignore capitals: A and a count as the same letter.</dd></div>
+        <div><dt>m</dt><dd>Many lines: ^ and $ mean the start and end of every line, not of the whole text.</dd></div>
+        <div><dt>s</dt><dd>The dot may stand for a line end too.</dd></div>
+        <div><dt>U</dt><dd>Turns greed around: + takes as little as it can, and +? as much.</dd></div>
+      </dl>
+    </section>
   </div>
 
-  <p class="key">A circle is a place in the pattern, and a number means it is being read now. Places read together make a box.</p>
-  <section id="chart" class="chart" tabindex="0" aria-label="Strip chart: the text along one side, the places in the pattern along the other"></section>
-  <p id="cut" hidden></p>
-  <div id="legend" class="legend"></div>
+  <div class="for-watch">
+    <details class="how" id="how" open>
+      <summary>What am I looking at?</summary>
+      <ul id="how-list"></ul>
+    </details>
+    <div class="now">
+      <p class="which"><span id="which"></span> <button type="button" id="next-match" hidden>Next match</button></p>
+      <div>
+        <p id="explanation" aria-live="polite"></p>
+        <p id="captures"></p>
+      </div>
+    </div>
 
-  <div class="low">
-    <section aria-labelledby="boxes-title">
-      <h2 id="boxes-title">Boxes so far</h2>
-      <p>A box is one column of the chart: the set of places being read. Each arrow is a move in the table, with the
-        letters that took it. Letters the pattern can’t tell apart share one move.</p>
-      <div id="boxes" class="boxes" tabindex="0" role="group" aria-label="Boxes and the moves between them"></div>
-    </section>
-    <section aria-labelledby="race-title">
-      <h2 id="race-title">The race: time to say no</h2>
-      <form id="race">
-        <label>Pattern <input name="pattern" value="(a+)+$" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
-        <label>Repeat <input name="repeat" value="a" maxlength="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
-        <label>then <input name="ending" value="!" maxlength="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
-        <button>Run the race</button>
-      </form>
-      <div id="race-plot"></div>
-      <div id="race-result" aria-live="polite"></div>
-    </section>
+    <section id="chart" class="chart" tabindex="0" aria-label="Chart: the text along one side, the pieces of the pattern along the other"></section>
+    <p id="cut" hidden></p>
+    <div id="legend" class="legend"></div>
+
+    <div class="low">
+      <section aria-labelledby="boxes-title">
+        <h2 id="boxes-title">How it gets fast: boxes</h2>
+        <p>A box is one set of fingers: all the pieces of the pattern being watched at the same moment. The engine
+          numbers each set the first time it meets it, and writes down where each letter leads. The next time it stands
+          there, it looks the answer up. Each arrow is one of those notes, with the letters that follow it.</p>
+        <div id="boxes" class="boxes" tabindex="0" role="group" aria-label="Boxes and the moves between them"></div>
+      </section>
+      <section aria-labelledby="race-title">
+        <h2 id="race-title">Why it matters: the race</h2>
+        <p>Many engines, probably your browser’s too, follow one finger and go back for every other way. On this pattern the
+          ways double with each letter. The race times both on text that doesn’t match.</p>
+        <form id="race">
+          <label>Pattern <input name="pattern" value="(a+)+$" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+          <label>Repeat <input name="repeat" value="a" maxlength="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+          <label>then <input name="ending" value="!" maxlength="8" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+          <button>Run the race</button>
+        </form>
+        <div id="race-plot"></div>
+        <div id="race-result" aria-live="polite"></div>
+      </section>
+    </div>
   </div>
 </main>
 
-<footer>regex-lens. A regular expression engine, drawn while it runs.</footer>
+<footer>regex-lens. Learn regex, read any pattern in plain words, and watch the engine run it.</footer>
 <script type="module" src="main.js"></script>
 </html>

@@ -21,7 +21,7 @@ const NAMES = {
 
 /** A few plain words for a lane, or nothing when the pattern says it already. */
 export function laneWords(lane) {
-  if (lane.op === "any") return "start later";
+  if (lane.op === "any") return "spare finger";
   if (lane.op === "match") return "a match ends";
   if (lane.label.startsWith("[^")) return "none of these";
   if (lane.label.startsWith("[")) return "one of these";
@@ -54,21 +54,19 @@ export function glyph(text) {
   return text;
 }
 
-const places = (n) => (n === 1 ? "1 place" : `${n} places`);
-
 /** One plain line about a step. */
 export function explainStep(run, index) {
   const step = run.steps[index];
   const last = index === run.steps.length - 1;
-  if (last && run.truncated) return "The chart stops here. The search itself went on.";
+  if (last && run.truncated) return "The drawing stops here. The search itself went on.";
   if (last) return outcome(run, step);
-  return `${reading(step)} ${boxWords(step)}`;
+  return reading(run, step);
 }
 
 function outcome(run, step) {
   if (!run.result) {
     return step.symbol
-      ? `${sayLetter(step.symbol.text)} leaves nowhere to go: no match.`
+      ? `${sayLetter(step.symbol.text)} fits nothing, and no fingers are left: no match.`
       : "The text is over and nothing matched.";
   }
   const [start, end] = run.result;
@@ -81,22 +79,25 @@ function spot(run, at) {
   return column < 0 ? "at the end of the text" : `just before ${sayLetter(run.symbols[column].text)}`;
 }
 
-function reading({ symbol, threads, matched }) {
-  const letter = symbol ? sayLetter(symbol.text) : "the end";
-  if (!threads.length) return `Reading ${letter}: no place in the pattern can start here.`;
-  const takers = threads.filter((thread) => thread.fate === "on").length;
-  if (matched !== null) {
-    return `A match ends before ${letter}, but ${takers === 1 ? "a better place" : "better places"} can still go on.`;
-  }
-  if (threads.length === 1) return `Reading ${letter}: the 1 place being read ${takers ? "accepts" : "refuses"} it.`;
-  return `Reading ${letter}: ${takers || "none"} of ${places(threads.length)} in the pattern accept${takers === 1 ? "s" : ""} it.`;
+function reading(run, { symbol, threads, matched }) {
+  const letter = symbol ? capital(sayLetter(symbol.text)) : "The end of the text";
+  if (!threads.length) return `${letter} can’t start a match, so on to the next one.`;
+  const names = (wanted) => [...new Set(threads.filter(wanted).map((thread) => laneName(run.lanes[thread.lane])))];
+  const fits = names(({ fate }) => fate === "on");
+  const fails = names(({ fate }) => fate === "refused").filter((name) => !fits.includes(name));
+  const goesOn = `${letter} fits ${list(fits, "and")}, so ${fits.length === 1 ? "that finger goes" : "those fingers go"} on.`;
+  if (matched !== null) return `That’s a match, but a longer or better one may come. ${fits.length ? goesOn : ""}`.trim();
+  if (!fits.length) return `${letter} isn’t ${list(fails, "or")}, so ${fails.length === 1 ? "that finger lifts" : "those fingers lift"} off.`;
+  if (!fails.length) return goesOn;
+  return `${goesOn} It isn’t ${list(fails, "or")}.`;
 }
 
-function boxWords({ move }) {
-  if (!move) return "";
-  return move.built
-    ? `Box ${move.from} had to work its move out.`
-    : `Box ${move.from} already knew where to go.`;
+const capital = (text) => (text.startsWith("a ") ? `A${text.slice(1)}` : text);
+
+/** “a, b and c”, or the first few and a count. */
+function list(names, word) {
+  const shown = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} ${word} ${shown.at(-1)}`;
 }
 
 /** The text between two byte offsets, cut after 40 letters. */

@@ -4,15 +4,18 @@
 //! `web/engine.js` is the other half. All offsets are bytes.
 
 mod json;
+mod tree;
 
 use regex_lens::compile::DEFAULT_STATE_LIMIT;
 use regex_lens::input::{decode, Direction, Input};
 use regex_lens::look::Side;
+use regex_lens::parser::parse;
 use regex_lens::program::{Inst, Program};
 use regex_lens::trace::{DfaTrace, PikeTrace};
 use regex_lens::{dfa, pike, Error, ErrorKind, Flags, Options, Regex};
 
 use json::Json;
+use tree::tree;
 
 /// Matches listed by [`search`] and [`explain`] at most.
 const MAX_MATCHES: usize = 1000;
@@ -29,7 +32,8 @@ const MAX_STATES: usize = 1000;
 /// ```
 /// or
 /// ```text
-/// {"groups": [null, "name", ...],
+/// {"tree": node,                    the pattern as read; see `tree.rs`
+///  "groups": [null, "name", ...],
 ///  "states": [{"op": "set|any|union|look|save|match", "next": [id, ...],
 ///              "span": [start, end], "label": "..."}],
 ///  "start": id,
@@ -53,7 +57,9 @@ pub fn explain(pattern: &str, flags: &str, text: &[u8], from: usize, max_steps: 
     };
     let program = regex.forward();
     let input = Input::new(text).span(from.min(text.len()), text.len());
+    let ast = parse(pattern, flag_set(flags)).expect("it compiled").ast;
     j.object(|j| {
+        tree(j.key("tree"), &ast, pattern);
         j.key("groups")
             .list(regex.group_names(), |j, name| match name {
                 Some(name) => j.string(name),
@@ -87,16 +93,19 @@ pub fn search(pattern: &str, flags: &str, text: &[u8]) -> String {
     j.finish()
 }
 
-fn compile(pattern: &str, flags: &str, state_limit: usize) -> Result<Regex, Error> {
-    let on = |letter| flags.contains(letter);
-    let flags = Flags {
+fn flag_set(letters: &str) -> Flags {
+    let on = |letter| letters.contains(letter);
+    Flags {
         ignore_case: on('i'),
         multi_line: on('m'),
         dot_all: on('s'),
         swap_greed: on('U'),
-    };
+    }
+}
+
+fn compile(pattern: &str, flags: &str, state_limit: usize) -> Result<Regex, Error> {
     let options = Options {
-        flags,
+        flags: flag_set(flags),
         state_limit,
         ..Options::default()
     };
@@ -316,12 +325,16 @@ mod tests {
             r#""matches":[[3,7,3,6]]"#,
             r#""result":[3,7,3,6]"#,
             r#""label":"\\w""#,
+            r#"{"kind":"group","span":[0,5],"source":"(\\w+)","index":1,"items":[{"kind":"repeat","#,
+            r#""min":1,"max":null,"greedy":true,"items":[{"kind":"set","#,
+            r#""source":"@","chars":"@","newline":false}"#,
             r#"{"at":2,"len":1,"text":" ","class":"#,
         ] {
             assert!(out.contains(part), "{part} in {out}");
         }
         assert!(explain("(", "", b"", 0, 9).starts_with(r#"{"error":{"kind":"syntax""#));
         assert!(explain("é", "i", b"\xFF", 0, 9).contains(r#""text":null"#));
+        assert!(explain("é", "i", b"", 0, 9).contains(r#""chars":"Éé""#));
     }
 
     #[test]

@@ -170,7 +170,7 @@ export class Chart {
       this.g.side,
       this.g.foot,
       words(0, 21, 13.5, "Box number", { anchor: "start", kind: "strong" }),
-      words(0, 40, 13.5, this.g.side > 300 ? "same places in use, same box" : "same places, same box", { anchor: "start", fill: NOTE }),
+      words(0, 40, 13.5, this.g.side > 300 ? "same fingers down, same box" : "same fingers, same box", { anchor: "start", fill: NOTE }),
     );
   }
 

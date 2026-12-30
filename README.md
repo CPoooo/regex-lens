@@ -1,7 +1,7 @@
 # regex-lens
 
-A regular expression engine written from scratch in Rust, with a page that draws the
-machine as it reads your text. The time a search takes grows with the length of the text,
+A regular expression engine written from scratch in Rust, with a page that teaches regex from
+zero, puts any pattern into plain words, and draws the machine as it reads your text. The time a search takes grows with the length of the text,
 never exponentially, whatever the pattern.
 
 ![The page in the middle of a search: the text runs across the top, each way of matching is a line, and the set of live states is a numbered box](docs/pictures/page.png)
@@ -44,8 +44,16 @@ The page is a folder of static files that needs no server code. Serve it with an
 python3 -m http.server -d web
 ```
 
-It also has a race: your browser's own `RegExp` against this engine on `(a+)+$`, timed on
-your device.
+It has three tabs:
+
+- **Learn** is Regex 101 in 13 short lessons. Each has a guess to make before the answer, and
+  most have a pattern to change until it finds the right thing.
+- **Explain** takes any pattern and says what each piece means, what it found, and how to write
+  it in TypeScript.
+- **Watch it run** draws the search letter by letter. It also has a race: your browser's own
+  `RegExp` against this engine on `(a+)+$`, timed on your device.
+
+<img src="docs/pictures/page-phone.png" width="300" alt="The Learn tab on a phone: a small pattern, a guess between three answers, and the matches marked in the text">
 
 As a library:
 
@@ -65,7 +73,7 @@ assert_eq!(&slots[..4], &[Some(4), Some(11), Some(4), Some(8)]);
 | The `regex` crate on random patterns and texts, 60 s | 403,529 patterns compared on 3,877,489 texts, 0 differences | `cargo run --release -p proof -- fuzz --seconds 60 --seed 3 --threads 4` |
 | The `regex` crate's Unicode 16 tables | all 1,112,064 characters the same | `cargo test -p regex-lens --test unicode_tables` |
 | GNU `grep` | 26 patterns with 16 sets of options, same output | `cargo test -p regex-lens-cli` |
-| The page in Chromium, at desktop and phone size | 111 checks pass | `node web/tests/page.mjs` |
+| The page in Chromium, at desktop and phone size | 223 checks pass | `node web/tests/page.mjs` |
 
 Each skipped test is counted under a reason: most need syntax this engine turns down, sets
 of patterns, or a kind of search it doesn't have. The fuzzer sets aside texts where the two

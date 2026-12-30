@@ -51,3 +51,9 @@ measures it.
 All under the SIL Open Font License 1.1, Latin subsets from Fontsource: Hammersmith One
 (Sorkin Type), Cabin, Overpass Mono, B612, IBM Plex Mono, Martian Mono and
 Archivo. Copyright lines and the licence are in `fonts/OFL.txt`.
+
+## D. Teaching it (`D-learn.png`)
+
+Drawn later, when the page turned out to need a way in. Left: one lesson at a time with a
+guess first. Middle: every rule on one scroll. Right: any pattern in plain words. The page
+uses the left and the right one. The middle one lives on as the list under the lessons.
